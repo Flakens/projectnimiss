@@ -1196,7 +1196,116 @@ h1, h2, h3, p { margin-top: 0; }
     margin-top: 4px;
 }
 .order-status-form label { font-size: 12px; font-weight: 700; }
-.order-status-form select { min-height: 38px; height: 38px; }
+.order-status-picker { position: relative; }
+.order-status-trigger,
+.order-status-option {
+    width: 100%;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid #59655b;
+    border-radius: 8px;
+    background: #252b27;
+    color: #edf0eb;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+}
+.order-status-trigger {
+    justify-content: flex-start;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.order-status-trigger:hover,
+.order-status-picker.is-open .order-status-trigger {
+    border-color: #91ad82;
+    background: #303732;
+    box-shadow: 0 8px 20px rgba(0,0,0,.18);
+}
+.order-status-picker.is-open .order-status-trigger { transform: translateY(-1px); }
+.order-status-trigger-dot {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 9px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+}
+.order-status-trigger-dot.order-status-confirmed { background: #829a74; border-color: #829a74; }
+.order-status-trigger-dot.order-status-preparing { background: #9c814b; border-color: #9c814b; }
+.order-status-trigger-dot.order-status-out-for-delivery { background: #6d8ba5; border-color: #6d8ba5; }
+.order-status-trigger-dot.order-status-delivered { background: #91b77d; border-color: #91b77d; }
+.order-status-trigger-dot.order-status-cancelled { background: #976969; border-color: #976969; }
+.order-status-chevron {
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-right: 1.5px solid #b9c1b9;
+    border-bottom: 1.5px solid #b9c1b9;
+    transform: rotate(45deg) translateY(-2px);
+    transition: transform 180ms ease;
+}
+.order-status-picker.is-open .order-status-chevron { transform: rotate(225deg) translate(-1px, -1px); }
+.order-status-menu {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    left: 0;
+    z-index: 30;
+    padding: 5px;
+    border: 1px solid #59655b;
+    border-radius: 10px;
+    background: #242926;
+    box-shadow: 0 16px 34px rgba(0,0,0,.42);
+    transform-origin: top center;
+}
+.order-status-menu.is-opening { animation: order-status-menu-in 180ms cubic-bezier(.2,.75,.25,1) both; }
+.order-status-menu.is-closing { animation: order-status-menu-out 130ms ease both; pointer-events: none; }
+@keyframes order-status-menu-in {
+    from { opacity: 0; transform: translateY(-7px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes order-status-menu-out {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-5px) scale(.97); }
+}
+.order-status-option {
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.order-status-option:not(:disabled):hover,
+.order-status-option:not(:disabled):focus-visible {
+    background: #354038;
+    transform: translateX(2px);
+    outline: 0;
+}
+.order-status-option:disabled {
+    color: #7f8980;
+    cursor: not-allowed;
+    opacity: .58;
+}
+.order-status-option.is-selected { background: rgba(91,127,78,.18); color: #dcebcf; }
+.order-status-check {
+    width: 13px;
+    height: 7px;
+    margin-left: auto;
+    border-bottom: 2px solid transparent;
+    border-left: 2px solid transparent;
+    transform: rotate(-45deg) scale(.7);
+}
+.order-status-option.is-selected .order-status-check {
+    border-color: #b1d199;
+    animation: order-status-check-in 220ms ease both;
+}
+@keyframes order-status-check-in {
+    from { opacity: 0; transform: rotate(-45deg) scale(.3); }
+    to { opacity: 1; transform: rotate(-45deg) scale(.7); }
+}
 .profile-layout {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

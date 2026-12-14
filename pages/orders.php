@@ -162,13 +162,48 @@ $paymentLabels = [
                                     <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
                                     <input type="hidden" name="order_id" value="<?php echo (int) $order['id']; ?>">
                                     <label for="orderStatus-<?php echo (int) $order['id']; ?>">Order status</label>
-                                    <select class="form-input" id="orderStatus-<?php echo (int) $order['id']; ?>" name="order_status">
-                                        <?php foreach ($statusLabels as $statusValue => $statusLabel) { ?>
-                                            <option value="<?php echo escapeHtml($statusValue); ?>" <?php echo $statusValue === $orderStatus ? 'selected' : ''; ?>>
-                                                <?php echo escapeHtml($statusLabel); ?>
-                                            </option>
-                                        <?php } ?>
-                                    </select>
+                                    <div class="order-status-picker" data-order-status-picker>
+                                        <input type="hidden" name="order_status" value="<?php echo escapeHtml($orderStatus); ?>">
+                                        <button
+                                            class="order-status-trigger"
+                                            id="orderStatus-<?php echo (int) $order['id']; ?>"
+                                            type="button"
+                                            aria-haspopup="listbox"
+                                            aria-expanded="false">
+                                            <span class="order-status-trigger-dot order-status-<?php echo escapeHtml(str_replace('_', '-', $orderStatus)); ?>"></span>
+                                            <span data-status-label><?php echo escapeHtml($statusLabels[$orderStatus] ?? ucfirst($orderStatus)); ?></span>
+                                            <span class="order-status-chevron" aria-hidden="true"></span>
+                                        </button>
+                                        <div class="order-status-menu" role="listbox" hidden>
+                                            <?php
+                                            $progressIndex = [
+                                                'confirmed' => 1,
+                                                'preparing' => 2,
+                                                'out_for_delivery' => 3,
+                                                'delivered' => 4,
+                                                'cancelled' => 5,
+                                            ];
+                                            $currentIndex = $progressIndex[$orderStatus] ?? 0;
+                                            foreach ($statusLabels as $statusValue => $statusLabel) {
+                                                $statusIndex = $progressIndex[$statusValue];
+                                                $isDisabled = in_array($orderStatus, ['delivered', 'cancelled'], true)
+                                                    || ($statusValue !== 'cancelled' && $statusIndex <= $currentIndex);
+                                                ?>
+                                                <button
+                                                    class="order-status-option order-status-option-<?php echo escapeHtml(str_replace('_', '-', $statusValue)); ?><?php echo $statusValue === $orderStatus ? ' is-selected' : ''; ?>"
+                                                    type="button"
+                                                    role="option"
+                                                    aria-selected="<?php echo $statusValue === $orderStatus ? 'true' : 'false'; ?>"
+                                                    data-status-value="<?php echo escapeHtml($statusValue); ?>"
+                                                    data-status-label="<?php echo escapeHtml($statusLabel); ?>"
+                                                    <?php echo $isDisabled ? 'disabled' : ''; ?>>
+                                                    <span class="order-status-trigger-dot order-status-<?php echo escapeHtml(str_replace('_', '-', $statusValue)); ?>"></span>
+                                                    <span><?php echo escapeHtml($statusLabel); ?></span>
+                                                    <span class="order-status-check" aria-hidden="true"></span>
+                                                </button>
+                                            <?php } ?>
+                                        </div>
+                                    </div>
                                     <button class="button button-outline button-small" type="submit">Update status</button>
                                 </form>
                             <?php } ?>

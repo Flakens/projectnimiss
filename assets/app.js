@@ -262,6 +262,113 @@ document.addEventListener('DOMContentLoaded', function () {
         cancel.focus();
     };
 
+    document.querySelectorAll('[data-order-status-picker]').forEach(function (picker) {
+        var trigger = picker.querySelector('.order-status-trigger');
+        var menu = picker.querySelector('.order-status-menu');
+        var hiddenInput = picker.querySelector('input[name="order_status"]');
+        var label = picker.querySelector('[data-status-label]');
+        var form = picker.closest('form');
+        if (!trigger || !menu || !hiddenInput || !label || !form) return;
+
+        var closeMenu = function (returnFocus) {
+            if (menu.hidden || menu.classList.contains('is-closing')) return;
+            menu.classList.remove('is-opening');
+            menu.classList.add('is-closing');
+            trigger.setAttribute('aria-expanded', 'false');
+            picker.classList.remove('is-open');
+
+            window.setTimeout(function () {
+                menu.hidden = true;
+                menu.classList.remove('is-closing');
+                if (returnFocus) trigger.focus();
+            }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 130);
+        };
+
+        var openMenu = function () {
+            menu.hidden = false;
+            menu.classList.remove('is-closing');
+            menu.classList.add('is-opening');
+            trigger.setAttribute('aria-expanded', 'true');
+            picker.classList.add('is-open');
+            var selected = menu.querySelector('[aria-selected="true"]');
+            if (selected) selected.focus();
+        };
+
+        trigger.addEventListener('click', function () {
+            if (trigger.getAttribute('aria-expanded') === 'true') {
+                closeMenu(false);
+            } else {
+                openMenu();
+            }
+        });
+
+        picker.querySelectorAll('.order-status-option:not(:disabled)').forEach(function (option) {
+            option.addEventListener('click', function () {
+                var statusValue = option.dataset.statusValue;
+                var statusLabel = option.dataset.statusLabel;
+                hiddenInput.value = statusValue;
+                label.textContent = statusLabel;
+                picker.querySelectorAll('.order-status-option').forEach(function (item) {
+                    item.classList.toggle('is-selected', item === option);
+                    item.setAttribute('aria-selected', item === option ? 'true' : 'false');
+                });
+                trigger.querySelector('.order-status-trigger-dot').className =
+                    'order-status-trigger-dot order-status-' + statusValue.replace(/_/g, '-');
+                closeMenu(true);
+            });
+        });
+
+        form.addEventListener('submit', function (event) {
+            if (!hiddenInput.value) return;
+            event.preventDefault();
+            requestActionConfirmation({
+                eyebrow: 'Order status',
+                title: 'Update order status?',
+                message: 'Change this order to ' + label.textContent + '.',
+                icon: 'Status',
+                confirmLabel: 'Update status'
+            }, function (confirmed) {
+                if (confirmed) form.submit();
+            });
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('[data-order-status-picker].is-open').forEach(function (picker) {
+            var menu = picker.querySelector('.order-status-menu');
+            var trigger = picker.querySelector('.order-status-trigger');
+            if (!menu || !trigger) return;
+            menu.classList.remove('is-opening');
+            menu.classList.add('is-closing');
+            trigger.setAttribute('aria-expanded', 'false');
+            picker.classList.remove('is-open');
+            window.setTimeout(function () {
+                menu.hidden = true;
+                menu.classList.remove('is-closing');
+                trigger.focus();
+            }, 130);
+        });
+    });
+
+    document.addEventListener('click', function (event) {
+        document.querySelectorAll('[data-order-status-picker].is-open').forEach(function (picker) {
+            if (!picker.contains(event.target)) {
+                var menu = picker.querySelector('.order-status-menu');
+                var trigger = picker.querySelector('.order-status-trigger');
+                if (!menu || !trigger) return;
+                menu.classList.remove('is-opening');
+                menu.classList.add('is-closing');
+                trigger.setAttribute('aria-expanded', 'false');
+                picker.classList.remove('is-open');
+                window.setTimeout(function () {
+                    menu.hidden = true;
+                    menu.classList.remove('is-closing');
+                }, 130);
+            }
+        });
+    });
+
     document.querySelectorAll('.admin-role-form').forEach(function (form) {
         var select = form.querySelector('select[name="role"]');
         var submit = form.querySelector('[data-role-submit]');
