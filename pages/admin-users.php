@@ -68,18 +68,19 @@ include __DIR__ . '/../layout/topbar.php';
 <main class="page-container admin-users-page">
     <div class="page-heading">
         <div>
+            <span class="admin-section-eyebrow">Administration</span>
             <h1>Registered users</h1>
-            <p class="text-muted">View accounts and manage their marketplace roles.</p>
+            <p class="text-muted">Manage accounts, marketplace roles, and account access.</p>
         </div>
         <strong class="admin-user-count"><?php echo count($registeredUsers); ?> account<?php echo count($registeredUsers) === 1 ? '' : 's'; ?></strong>
     </div>
 
     <div class="dashboard-stat-grid admin-dashboard-stats">
-        <article class="dashboard-stat card"><div class="card-content"><span>Total users</span><strong><?php echo $adminStats['users']; ?></strong></div></article>
-        <article class="dashboard-stat card"><div class="card-content"><span>Buyers</span><strong><?php echo $adminStats['buyers']; ?></strong></div></article>
-        <article class="dashboard-stat card"><div class="card-content"><span>Sellers</span><strong><?php echo $adminStats['sellers']; ?></strong></div></article>
-        <article class="dashboard-stat card"><div class="card-content"><span>Admins</span><strong><?php echo $adminStats['admins']; ?></strong></div></article>
-        <article class="dashboard-stat card"><div class="card-content"><span>Orders</span><strong><?php echo $adminStats['orders']; ?></strong></div></article>
+        <article class="dashboard-stat card admin-stat-users"><div class="card-content"><span>Total users</span><strong><?php echo $adminStats['users']; ?></strong></div></article>
+        <article class="dashboard-stat card admin-stat-buyers"><div class="card-content"><span>Buyers</span><strong><?php echo $adminStats['buyers']; ?></strong></div></article>
+        <article class="dashboard-stat card admin-stat-sellers"><div class="card-content"><span>Sellers</span><strong><?php echo $adminStats['sellers']; ?></strong></div></article>
+        <article class="dashboard-stat card admin-stat-admins"><div class="card-content"><span>Admins</span><strong><?php echo $adminStats['admins']; ?></strong></div></article>
+        <article class="dashboard-stat card admin-stat-orders"><div class="card-content"><span>Orders</span><strong><?php echo $adminStats['orders']; ?></strong></div></article>
     </div>
 
     <?php if ($error !== null) { ?>
@@ -133,13 +134,23 @@ include __DIR__ . '/../layout/topbar.php';
                         $accountId = (int) $registeredUser['id'];
                         $isCurrentUser = $accountId === (int) $_SESSION['user_id'];
                         $isOwner = strcasecmp($registeredUser['username'], 'flakens') === 0;
+                        $initial = strtoupper(substr((string) $registeredUser['username'], 0, 1));
                         ?>
-                        <tr>
+                        <tr class="<?php echo (int) $registeredUser['is_active'] !== 1 ? 'admin-user-blocked-row' : ''; ?>">
                             <td>
-                                <strong><?php echo escapeHtml($registeredUser['username']); ?></strong>
-                                <?php if ((int) $registeredUser['is_active'] !== 1) { ?>
-                                    <span class="account-blocked-label">Blocked</span>
-                                <?php } ?>
+                                <div class="admin-user-identity">
+                                    <span class="admin-user-avatar" aria-hidden="true"><?php echo escapeHtml($initial); ?></span>
+                                    <div>
+                                        <strong><?php echo escapeHtml($registeredUser['username']); ?></strong>
+                                        <?php if ((int) $registeredUser['is_active'] !== 1) { ?>
+                                            <span class="account-blocked-label">Blocked</span>
+                                        <?php } elseif ($isOwner) { ?>
+                                            <span class="account-owner-label">Owner</span>
+                                        <?php } elseif ($isCurrentUser) { ?>
+                                            <span class="account-owner-label">You</span>
+                                        <?php } ?>
+                                    </div>
+                                </div>
                             </td>
                             <td><?php echo escapeHtml($registeredUser['email']); ?></td>
                             <td><?php echo (int) $registeredUser['order_count']; ?></td>
