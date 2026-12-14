@@ -1,0 +1,65 @@
+Product gallery images are stored locally for The Local Foods demo catalog and seller image picker.
+
+beef-steak.jpg - "Beef steak (8718075995)" by pelican from Tokyo, Japan. CC BY-SA 2.0.
+https://commons.wikimedia.org/wiki/File:Beef_steak_(8718075995).jpg
+
+chicken.jpg - "FoodMeat" by an unknown photographer. Public domain.
+https://commons.wikimedia.org/wiki/File:FoodMeat.jpg
+
+fish.jpg - "DSC 9979 Fresh whole fish displayed on a decorative plate at a market tagged with a price marker" by PattayaPatrol. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:DSC_9979_Fresh_whole_fish_displayed_on_a_decorative_plate_at_a_market_tagged_with_a_price_marker.jpg
+
+tomatoes.jpg - "DSCF0614 Vibrant ripe tomatoes and fresh carrots piled in pink market baskets glowing under bright market lights" by PattayaPatrol. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:DSCF0614_Vibrant_ripe_tomatoes_and_fresh_carrots_piled_in_pink_market_baskets_glowing_under_bright_market_lights.jpg
+
+leafy-greens.jpg - "Fresh Vegetables 2" by Gaurav Dhwaj Khadka. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Fresh_Vegetables_2.jpg
+
+carrots.jpg - "A tray of fresh carrots" by Bukky658. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:A_tray_of_fresh_carrots.jpg
+
+apples.jpg - "Red Apple" by Abhijit Tembhekar from Mumbai, India. CC BY 2.0.
+https://commons.wikimedia.org/wiki/File:Red_Apple.jpg
+
+rice.jpg - "Plain white rice-min-min" by Sum overseas. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Plain_white_rice-min-min.jpg
+
+eggs.jpg - "A Basket of Chicken Eggs at Tuen Mun" by Peachyeung316. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:A_Basket_of_Chicken_Eggs_at_Tuen_Mun.jpg
+
+bread.jpg - "Fresh made bread 05" by FranHogan. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Fresh_made_bread_05.jpg
+
+chicken-breast.jpg - "Raw chicken slices" by kakyusei. CC0.
+https://commons.wikimedia.org/wiki/File:Raw_chicken_slices.jpg
+
+pork-chop.jpg - "HK food ingredient red meat frozen pork chop raw butt steak October 2021 SS2 011" by Presixlla MOON. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:HK_food_ingredient_red_meat_frozen_pork_chop_raw_butt_steak_October_2021_SS2_011.jpg
+
+shrimp.jpg - "Cooked shrimp on a plate" by Leon Brocard. CC BY 2.0.
+https://commons.wikimedia.org/wiki/File:Cooked_shrimp_on_a_plate.jpg
+
+potatoes.jpg - "Food-healthy-vegetables-potatoes (23958160949)" by www.Pixel.la Free Stock Photos. CC0.
+https://commons.wikimedia.org/wiki/File:Food-healthy-vegetables-potatoes_(23958160949).jpg
+
+broccoli.jpg - "Romanesco broccoli 2025 G2" by George Chernilevsky. CC BY 4.0.
+https://commons.wikimedia.org/wiki/File:Romanesco_broccoli_2025_G2.jpg
+
+red-onions.jpg - "Bulk red onions vegetables, April 2023" by Grace789. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Bulk_red_onions_vegetables,_April_2023.jpg
+
+bananas.jpg - "Bananas on black background 02" by Krzysztof Golik. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Bananas_on_black_background_02.jpg
+
+mangoes.jpg - "Mangos - single and halved" by Ivar Leidus. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg
+
+milk-bottle.jpg - "Glass milk bottle cardboard cap and opener" by Bruce C. Cooper. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Glass_milk_bottle_cardboard_cap_and_opener.jpg
+
+cheddar-cheese.jpg - "White cheddar cheese sliced CNE" by CNEcija12345. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:White_cheddar_cheese_sliced_CNE.jpg
+
+pandesal.jpg - "Pinoy Pandesal" by Jessartcam. CC BY-SA 4.0.
+https://commons.wikimedia.org/wiki/File:Pinoy_Pandesal.jpg
+

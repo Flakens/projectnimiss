@@ -1,0 +1,419 @@
+document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest('a[href]');
+
+        if (!link
+            || event.defaultPrevented
+            || event.button !== 0
+            || event.metaKey
+            || event.ctrlKey
+            || event.shiftKey
+            || event.altKey
+            || link.hasAttribute('download')
+            || (link.target && link.target !== '_self')
+            || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+        }
+
+        var destination = new URL(link.href, window.location.href);
+        if (destination.origin !== window.location.origin
+            || (destination.pathname === window.location.pathname
+                && destination.search === window.location.search)) {
+            return;
+        }
+
+        event.preventDefault();
+        document.body.classList.add('page-leaving');
+        window.setTimeout(function () {
+            window.location.assign(destination.href);
+        }, 220);
+    });
+
+    var navToggle = document.getElementById('appNavigationToggle');
+    var navMenu = document.getElementById('appSidebar');
+
+    if (navToggle && navMenu) {
+        var closeNavigation = function (returnFocus) {
+            if (navMenu.hidden || navMenu.classList.contains('is-closing')) return;
+            navMenu.classList.remove('is-opening');
+            navMenu.classList.add('is-closing');
+            navToggle.setAttribute('aria-expanded', 'false');
+            window.setTimeout(function () {
+                navMenu.hidden = true;
+                navMenu.classList.remove('is-closing');
+                if (returnFocus) navToggle.focus();
+            }, 140);
+        };
+
+        navToggle.addEventListener('click', function () {
+            var opening = navMenu.hidden;
+            if (opening) {
+                navMenu.hidden = false;
+                navMenu.classList.remove('is-closing');
+                navMenu.classList.add('is-opening');
+                navToggle.setAttribute('aria-expanded', 'true');
+                window.setTimeout(function () {
+                    navMenu.classList.remove('is-opening');
+                }, 180);
+            } else {
+                closeNavigation(false);
+            }
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!navMenu.hidden && !event.target.closest('.app-nav')) {
+                closeNavigation(false);
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !navMenu.hidden) {
+                closeNavigation(true);
+            }
+        });
+    }
+
+    document.querySelectorAll('.notification-menu').forEach(function (menu) {
+        var trigger = menu.querySelector('.notification-trigger');
+        var dropdown = menu.querySelector('.notification-dropdown');
+        if (!trigger || !dropdown) return;
+
+        trigger.addEventListener('click', function (event) {
+            event.stopPropagation();
+            var opening = dropdown.hidden;
+            dropdown.hidden = !opening;
+            trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!dropdown.hidden && !menu.contains(event.target)) {
+                dropdown.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !dropdown.hidden) {
+                dropdown.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+                trigger.focus();
+            }
+        });
+    });
+
+    var quantityDialog = document.getElementById('productQuantityDialog');
+    if (quantityDialog) {
+        var quantityDialogInput = document.getElementById('quantityDialogInput');
+        var quantityDialogPrice = 0;
+
+        var formatPeso = function (amount) {
+            return '₱' + amount.toLocaleString('en-PH', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        };
+
+        var updateQuantityTotal = function () {
+            var maximum = parseInt(quantityDialogInput.max, 10) || 1;
+            var quantity = parseInt(quantityDialogInput.value, 10);
+            if (!quantity || quantity < 1) {
+                document.getElementById('quantityDialogTotal').textContent = '₱0.00';
+                return;
+            }
+            if (quantity > maximum) quantity = maximum;
+            document.getElementById('quantityDialogTotal').textContent =
+                formatPeso(quantityDialogPrice * quantity);
+        };
+
+        var normalizeQuantityInput = function () {
+            var maximum = parseInt(quantityDialogInput.max, 10) || 1;
+            var quantity = parseInt(quantityDialogInput.value, 10);
+            if (!quantity || quantity < 1) quantity = 1;
+            if (quantity > maximum) quantity = maximum;
+            quantityDialogInput.value = quantity;
+            updateQuantityTotal();
+        };
+
+        document.querySelectorAll('[data-quantity-action]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var action = button.dataset.quantityAction;
+                var maximumQuantity = button.dataset.maximumQuantity;
+                var productName = button.dataset.productName;
+                var productPrice = parseFloat(button.dataset.productPrice || '0');
+                var cardImage = button.closest('.shop-card')
+                    ? button.closest('.shop-card').querySelector('.shop-product-image')
+                    : null;
+                var detailImage = button.closest('.product-detail-content')
+                    ? document.querySelector('.product-detail-image')
+                    : null;
+                var visibleImage = cardImage || detailImage;
+                var productImage = visibleImage
+                    ? visibleImage.getAttribute('src')
+                    : button.dataset.productImage;
+
+                document.getElementById('quantityDialogProductId').value = button.dataset.productId;
+                document.getElementById('quantityDialogAction').value = action;
+                quantityDialogInput.max = maximumQuantity;
+                quantityDialogInput.value = '1';
+                quantityDialogPrice = productPrice;
+                document.getElementById('quantityDialogProductName').textContent = productName;
+                document.getElementById('quantityDialogUnitPrice').textContent =
+                    formatPeso(productPrice) + ' each';
+                document.getElementById('quantityDialogImage').src = productImage;
+                document.getElementById('quantityDialogImage').alt = productName;
+                document.getElementById('productQuantityTitle').textContent =
+                    action === 'buy' ? 'Confirm your purchase' : 'Add to cart';
+                document.getElementById('quantityDialogSubmit').textContent = action === 'buy'
+                    ? 'Continue to checkout'
+                    : 'Add to cart';
+                document.getElementById('quantityDialogHelp').textContent =
+                    maximumQuantity + ' available';
+                updateQuantityTotal();
+                quantityDialog.showModal();
+                quantityDialog.classList.remove('is-closing');
+                quantityDialog.classList.add('is-opening');
+                window.setTimeout(function () {
+                    quantityDialog.classList.remove('is-opening');
+                }, 460);
+                quantityDialogInput.focus();
+                quantityDialogInput.select();
+            });
+        });
+
+        quantityDialog.querySelectorAll('[data-quantity-step]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var maximum = parseInt(quantityDialogInput.max, 10) || 1;
+                var current = parseInt(quantityDialogInput.value, 10) || 1;
+                quantityDialogInput.value = Math.max(1, Math.min(maximum,
+                    current + parseInt(button.dataset.quantityStep, 10)));
+                updateQuantityTotal();
+            });
+        });
+
+        quantityDialogInput.addEventListener('input', updateQuantityTotal);
+        quantityDialogInput.addEventListener('change', normalizeQuantityInput);
+        quantityDialogInput.addEventListener('blur', normalizeQuantityInput);
+        quantityDialogInput.addEventListener('click', function () {
+            quantityDialogInput.select();
+        });
+    }
+
+    document.querySelectorAll('[data-dialog-open]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var dialog = document.getElementById(button.dataset.dialogOpen);
+            if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+        });
+    });
+
+    document.querySelectorAll('[data-image-preview]').forEach(function (select) {
+        var preview = document.getElementById(select.dataset.imagePreview);
+        if (!preview) return;
+
+        var updatePreview = function () {
+            if (select.value === '') {
+                preview.hidden = true;
+                preview.removeAttribute('src');
+                return;
+            }
+
+            preview.src = select.value;
+            preview.hidden = false;
+        };
+
+        select.addEventListener('change', updatePreview);
+    });
+
+    var actionConfirmDialog = document.getElementById('actionConfirmDialog');
+    var requestActionConfirmation = function (options, callback) {
+        if (!actionConfirmDialog || typeof actionConfirmDialog.showModal !== 'function') {
+            callback(false);
+            return;
+        }
+
+        var title = document.getElementById('actionConfirmTitle');
+        var eyebrow = document.getElementById('actionConfirmEyebrow');
+        var message = document.getElementById('actionConfirmMessage');
+        var icon = document.getElementById('actionConfirmIcon');
+        var submit = actionConfirmDialog.querySelector('[data-confirm-submit]');
+        var cancel = actionConfirmDialog.querySelector('[data-confirm-cancel]');
+
+        title.textContent = options.title || 'Confirm action';
+        eyebrow.textContent = options.eyebrow || 'Please confirm';
+        message.textContent = options.message || 'Are you sure?';
+        icon.textContent = options.icon || '!';
+        icon.classList.toggle('is-danger', options.danger === true);
+        submit.textContent = options.confirmLabel || 'Confirm';
+        submit.className = options.danger
+            ? 'button button-danger'
+            : 'button button-success';
+
+        var finish = function (confirmed) {
+            submit.removeEventListener('click', confirmHandler);
+            cancel.removeEventListener('click', cancelHandler);
+            actionConfirmDialog.close();
+            callback(confirmed);
+        };
+        var confirmHandler = function () { finish(true); };
+        var cancelHandler = function () { finish(false); };
+
+        submit.addEventListener('click', confirmHandler);
+        cancel.addEventListener('click', cancelHandler);
+        actionConfirmDialog.showModal();
+        cancel.focus();
+    };
+
+    document.querySelectorAll('.admin-role-form').forEach(function (form) {
+        var select = form.querySelector('select[name="role"]');
+        var submit = form.querySelector('[data-role-submit]');
+        if (!select || !submit) return;
+
+        var updateRoleAction = function () {
+            var changed = select.value !== select.dataset.roleOriginal;
+            form.classList.toggle('is-dirty', changed);
+            submit.disabled = !changed;
+        };
+
+        select.addEventListener('change', updateRoleAction);
+        form.addEventListener('submit', function (event) {
+            if (select.value === select.dataset.roleOriginal) return;
+            event.preventDefault();
+            requestActionConfirmation({
+                eyebrow: 'Account role',
+                title: 'Change account role?',
+                message: 'Set this account to ' + select.options[select.selectedIndex].text + '.',
+                icon: 'Role',
+                confirmLabel: 'Change role'
+            }, function (confirmed) {
+                if (confirmed) form.submit();
+            });
+        });
+        updateRoleAction();
+    });
+
+    document.querySelectorAll('input[name="payment_method"]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            var preview = document.getElementById('paymentPreviewText');
+            if (!preview) return;
+            if (input.value === 'gcash') {
+                preview.textContent = 'GCash is selected for your order record. Live GCash payment is not processed in this preview.';
+            } else if (input.value === 'card') {
+                preview.textContent = 'Card is selected for your order record. No card number is collected and no card payment is processed.';
+            } else {
+                preview.textContent = 'Cash on delivery is available. Pay with cash when your order arrives.';
+            }
+        });
+    });
+
+    var checkoutForm = document.querySelector('form[action="cart.php?checkout=1"]');
+    if (checkoutForm) {
+        checkoutForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var method = checkoutForm.querySelector('input[name="payment_method"]:checked');
+            var label = method && method.value === 'gcash'
+                ? 'GCash'
+                : (method && method.value === 'card' ? 'Card (preview)' : 'Cash on delivery');
+            requestActionConfirmation({
+                eyebrow: 'Final step',
+                title: 'Place this order?',
+                message: 'Confirm your order and use ' + label + ' for payment.',
+                icon: '✓',
+                confirmLabel: 'Place order'
+            }, function (confirmed) {
+                if (confirmed) checkoutForm.submit();
+            });
+        });
+    }
+
+    document.querySelectorAll('[data-confirm-delete]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            requestActionConfirmation({
+                eyebrow: 'Permanent action',
+                title: 'Delete this account?',
+                message: 'This account and related records may be permanently removed. This action cannot be undone.',
+                icon: '×',
+                danger: true,
+                confirmLabel: 'Delete account'
+            }, function (confirmed) {
+                if (confirmed) form.submit();
+            });
+        });
+    });
+
+    document.querySelectorAll('[data-upload-preview]').forEach(function (input) {
+        var preview = document.getElementById(input.dataset.uploadPreview);
+        if (!preview) return;
+
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            if (!file) return;
+
+            var sampleInputs = input.form
+                ? input.form.querySelectorAll('input[name="sample_image"]')
+                : [];
+            sampleInputs.forEach(function (sampleInput) {
+                sampleInput.checked = false;
+            });
+
+            var reader = new FileReader();
+            reader.addEventListener('load', function () {
+                preview.src = reader.result;
+                preview.hidden = false;
+            });
+            reader.readAsDataURL(file);
+        });
+    });
+
+    document.querySelectorAll('dialog').forEach(function (dialog) {
+        dialog.querySelectorAll('[data-dialog-close]').forEach(function (button) {
+            button.addEventListener('click', function () { dialog.close(); });
+        });
+        if (dialog.classList.contains('quantity-dialog')) {
+            var closeQuantityDialog = function () {
+                if (dialog.classList.contains('is-closing')) return;
+                dialog.classList.add('is-closing');
+                window.setTimeout(function () {
+                    dialog.classList.remove('is-closing');
+                    dialog.close();
+                }, 180);
+            };
+
+            dialog.querySelectorAll('button[formmethod="dialog"]').forEach(function (button) {
+                button.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    closeQuantityDialog();
+                });
+            });
+        }
+        dialog.addEventListener('click', function (event) {
+            var rect = dialog.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right
+                || event.clientY < rect.top || event.clientY > rect.bottom) {
+                if (dialog.classList.contains('quantity-dialog')) {
+                    dialog.classList.add('is-closing');
+                    window.setTimeout(function () {
+                        dialog.classList.remove('is-closing');
+                        dialog.close();
+                    }, 180);
+                } else {
+                    dialog.close();
+                }
+            }
+        });
+    });
+
+    var productNotice = document.getElementById('productNotice');
+    if (productNotice) {
+        window.setTimeout(function () {
+            productNotice.classList.add('is-hidden');
+        }, 4500);
+    }
+
+    document.querySelectorAll('[data-notice-close]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            button.closest('.notice').classList.add('is-hidden');
+        });
+    });
+});
+
+

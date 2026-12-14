@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+*.log
+*.zip
+*.bak
+.env
+.env.*
+db/config.php
+database-migrations/promote_flakens_to_admin.sql

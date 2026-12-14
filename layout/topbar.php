@@ -1,0 +1,107 @@
+<?php
+
+require_once __DIR__ . '/../functions/auth.php';
+require_once __DIR__ . '/../functions/cart.php';
+require_once __DIR__ . '/../functions/SellerNotification.php';
+$loggedIn = isLoggedIn();
+$cartCount = cartItemCount();
+$userRole = $loggedIn ? currentUserRole() : null;
+$currentUsername = $loggedIn ? currentUsername() : null;
+$canManageProducts = in_array($userRole, ['seller', 'admin'], true);
+$isAdmin = $userRole === 'admin';
+$isOwner = $currentUsername !== null && strcasecmp($currentUsername, 'flakens') === 0;
+$sellerNotificationCount = 0;
+$sellerNotifications = [];
+if ($canManageProducts) {
+    $sellerNotificationService = new SellerNotification();
+    $sellerNotificationCount = $sellerNotificationService->unreadCount((int) $_SESSION['user_id']);
+    $sellerNotifications = $isAdmin ? [] : $sellerNotificationService->fetchUnreadForSeller((int) $_SESSION['user_id']);
+}
+?>
+<nav class="topbar">
+    <div class="topbar-inner">
+        <div class="topbar-start">
+            <?php if ($loggedIn) { ?>
+                <div class="app-nav">
+                    <button
+                        id="appNavigationToggle"
+                        class="nav-toggle"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="appSidebar"
+                        aria-label="Open navigation menu">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <?php include __DIR__ . '/sidebar.php'; ?>
+                </div>
+            <?php } ?>
+            <a class="brand"
+                href="<?php echo $loggedIn ? 'home.php' : 'index.php'; ?>" aria-label="The Local Foods home">
+                    <img class="topbar-logo" src="../assets/img/Logo.jpg?v=3" alt="The Local Foods logo" width="44" height="44">
+                    <span class="brand-name">The Local Foods</span>
+            </a>
+        </div>
+        <div class="topbar-actions">
+            <?php if ($loggedIn) { ?>
+                <div class="topbar-identity">
+                    <?php if ($currentUsername !== null) { ?>
+                        <span class="topbar-username"><?php echo escapeHtml($currentUsername); ?></span>
+                    <?php } ?>
+                    <?php if ($isOwner) { ?>
+                        <span class="account-role-badge account-role-owner" aria-label="Site owner and administrator">
+                            <span>Owner</span><span class="account-role-admin-label"> &middot; Admin</span>
+                        </span>
+                    <?php } elseif ($isAdmin) { ?>
+                        <span class="account-role-badge account-role-admin">Admin</span>
+                    <?php } ?>
+                </div>
+                <?php if (!$isAdmin && $sellerNotifications !== []) { ?>
+                    <div class="notification-menu">
+                        <button class="notification-trigger" type="button" aria-expanded="false" aria-controls="sellerNotificationMenu">
+                            <span aria-hidden="true">&#9825;</span>
+                            <span class="notification-count"><?php echo $sellerNotificationCount > 99 ? '99+' : $sellerNotificationCount; ?></span>
+                            <span class="sr-only">Seller notifications</span>
+                        </button>
+                        <div class="notification-dropdown" id="sellerNotificationMenu" hidden>
+                            <div class="notification-dropdown-header">
+                                <strong>Notifications</strong>
+                                <a href="products.php">View all</a>
+                            </div>
+                            <div class="notification-dropdown-list">
+                                <?php foreach (array_slice($sellerNotifications, 0, 5) as $sellerNotification) { ?>
+                                    <a class="notification-dropdown-item" href="products.php">
+                                        <strong>
+                                            <?php echo $sellerNotification['notification_type'] === 'sold_out'
+                                                ? 'Sold out: '
+                                                : (int) $sellerNotification['quantity'] . ' x '; ?>
+                                            <?php echo escapeHtml($sellerNotification['product_name']); ?>
+                                        </strong>
+                                        <small><?php echo escapeHtml($sellerNotification['created_at']); ?></small>
+                                    </a>
+                                <?php } ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php } ?>
+                <a class="button button-cart" href="cart.php" aria-label="Shopping cart, <?php echo $cartCount; ?> items">
+                    Cart <span class="cart-count"><?php echo $cartCount; ?></span>
+                </a>
+            <?php } ?>
+            <?php if ($loggedIn) { ?>
+                <form action="logout.php" method="post">
+                    <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
+                    <button class="button button-logout" type="submit" aria-label="Log out">
+                        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 3H4v10h5" />
+                            <path d="M7 8h6m-3-3 3 3-3 3" />
+                        </svg>
+                        <span>Log out</span>
+                    </button>
+                </form>
+            <?php } else { ?>
+                <a class="button button-outline" href="login.php">Login</a>
+                <a class="button button-success" href="register.php">Register</a>
+            <?php } ?>
+        </div>
+    </div>
+</nav>

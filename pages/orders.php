@@ -1,0 +1,159 @@
+<?php
+
+require_once __DIR__ . '/../functions/auth.php';
+require_once __DIR__ . '/../functions/helpers.php';
+require_once __DIR__ . '/../functions/Order.php';
+requireLogin();
+
+$orders = new Order();
+$error = null;
+$role = currentUserRole();
+$isAdmin = $role === 'admin';
+$userId = (int) $_SESSION['user_id'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireValidCsrfToken();
+    $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
+    $orderStatus = is_string($_POST['order_status'] ?? null) ? $_POST['order_status'] : '';
+
+    if (!$isAdmin) {
+        $error = 'Only administrators can update order status.';
+    } elseif ($orderId === false || $orderId < 1) {
+        $error = 'Invalid order.';
+    } else {
+        $error = $orders->updateStatus((int) $orderId, $orderStatus);
+    }
+
+    if ($error === null) {
+        header('Location: orders.php?status=updated');
+        exit();
+    }
+}
+
+if ($isAdmin) {
+    $orderRows = $orders->fetchAll();
+    $pageHeading = 'All order history';
+    $pageDescription = 'Review every order placed across the marketplace.';
+} elseif ($role === 'seller') {
+    $orderRows = $orders->fetchForSeller($userId);
+    $pageHeading = 'Sales history';
+    $pageDescription = 'Orders containing products from your store.';
+} else {
+    $orderRows = $orders->fetchForBuyer($userId);
+    $pageHeading = 'My orders';
+    $pageDescription = 'View your purchase and delivery history.';
+}
+
+$pageTitle = 'Order history | The Local Foods';
+include __DIR__ . '/../layout/header.php';
+include __DIR__ . '/../layout/topbar.php';
+
+$statusLabels = [
+    'confirmed' => 'Confirmed',
+    'preparing' => 'Preparing',
+    'out_for_delivery' => 'Out for delivery',
+    'delivered' => 'Delivered',
+    'cancelled' => 'Cancelled',
+];
+$paymentLabels = [
+    'cod' => 'Cash on delivery',
+    'gcash' => 'GCash',
+    'card' => 'Card',
+];
+?>
+
+<main class="page-container orders-page">
+    <a class="button button-outline mb-3" href="home.php">&larr; Back to home</a>
+    <div class="page-heading">
+        <div>
+            <h1><?php echo escapeHtml($pageHeading); ?></h1>
+            <p class="text-muted"><?php echo escapeHtml($pageDescription); ?></p>
+        </div>
+        <strong class="admin-user-count"><?php echo count($orderRows); ?> order<?php echo count($orderRows) === 1 ? '' : 's'; ?></strong>
+    </div>
+
+    <?php if ($error !== null) { ?>
+        <div class="notice notice-danger" role="alert"><?php echo escapeHtml($error); ?></div>
+    <?php } elseif (($_GET['status'] ?? '') === 'updated') { ?>
+        <div class="notice notice-success" role="status">Order status updated.</div>
+    <?php } ?>
+
+    <?php if ($orderRows === []) { ?>
+        <div class="card empty-shop">
+            <h2>No orders yet</h2>
+            <p class="text-muted">
+                <?php echo $role === 'customer'
+                    ? 'Your completed purchases will appear here.'
+                    : 'Marketplace orders containing your products will appear here.'; ?>
+            </p>
+            <a class="button button-success" href="shop.php">Browse shop</a>
+        </div>
+    <?php } else { ?>
+        <div class="order-history-list">
+            <?php foreach ($orderRows as $order) { ?>
+                <?php
+                $orderStatus = $order['order_status'];
+                $items = $orders->fetchItems((int) $order['id']);
+                ?>
+                <article class="card order-history-card">
+                    <div class="order-history-header">
+                        <div>
+                            <span class="order-history-number">Order #<?php echo (int) $order['id']; ?></span>
+                            <time datetime="<?php echo escapeHtml($order['created_at']); ?>">
+                                <?php echo escapeHtml(date('M j, Y · g:i A', strtotime($order['created_at']))); ?>
+                            </time>
+                        </div>
+                        <span class="order-status-badge order-status-<?php echo escapeHtml(str_replace('_', '-', $orderStatus)); ?>">
+                            <?php echo escapeHtml($statusLabels[$orderStatus] ?? ucfirst($orderStatus)); ?>
+                        </span>
+                    </div>
+
+                    <div class="order-history-body">
+                        <div class="order-history-items">
+                            <?php foreach ($items as $item) { ?>
+                                <div class="order-history-item">
+                                    <img
+                                        src="<?php echo escapeHtml($item['image_path'] ?: '../assets/img/produce-background.jpg'); ?>"
+                                        alt="<?php echo escapeHtml($item['product_name']); ?>">
+                                    <div>
+                                        <strong><?php echo escapeHtml($item['product_name']); ?></strong>
+                                        <span><?php echo (int) $item['quantity']; ?> × ₱<?php echo number_format((float) $item['unit_price'], 2); ?></span>
+                                    </div>
+                                    <strong>₱<?php echo number_format((float) $item['unit_price'] * (int) $item['quantity'], 2); ?></strong>
+                                </div>
+                            <?php } ?>
+                        </div>
+
+                        <aside class="order-history-details">
+                            <div>
+                                <span>Payment</span>
+                                <strong><?php echo escapeHtml($paymentLabels[$order['payment_method']] ?? ucfirst($order['payment_method'])); ?></strong>
+                            </div>
+                            <div>
+                                <span>Total</span>
+                                <strong>₱<?php echo number_format((float) $order['total_amount'], 2); ?></strong>
+                            </div>
+                            <?php if ($isAdmin) { ?>
+                                <form class="order-status-form" method="post" action="orders.php">
+                                    <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
+                                    <input type="hidden" name="order_id" value="<?php echo (int) $order['id']; ?>">
+                                    <label for="orderStatus-<?php echo (int) $order['id']; ?>">Order status</label>
+                                    <select class="form-input" id="orderStatus-<?php echo (int) $order['id']; ?>" name="order_status">
+                                        <?php foreach ($statusLabels as $statusValue => $statusLabel) { ?>
+                                            <option value="<?php echo escapeHtml($statusValue); ?>" <?php echo $statusValue === $orderStatus ? 'selected' : ''; ?>>
+                                                <?php echo escapeHtml($statusLabel); ?>
+                                            </option>
+                                        <?php } ?>
+                                    </select>
+                                    <button class="button button-outline button-small" type="submit">Update status</button>
+                                </form>
+                            <?php } ?>
+                        </aside>
+                    </div>
+                </article>
+            <?php } ?>
+        </div>
+    <?php } ?>
+</main>
+
+<?php include __DIR__ . '/../layout/footer.php'; ?>
