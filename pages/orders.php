@@ -89,7 +89,8 @@ $paymentLabels = [
     <?php } ?>
 
     <?php if ($isSeller) { ?>
-        <div class="order-history-tabs" role="tablist" aria-label="Seller order history">
+        <div class="order-history-tabs" data-active="<?php echo $activePanel; ?>" role="tablist" aria-label="Seller order history">
+            <span class="order-history-tab-indicator" aria-hidden="true"></span>
             <a
                 class="order-history-tab <?php echo $activePanel === 'sales' ? 'is-active' : ''; ?>"
                 href="orders.php?panel=sales"
@@ -109,6 +110,7 @@ $paymentLabels = [
         </div>
     <?php } ?>
 
+    <div class="order-history-panel" data-order-history-panel>
     <?php if ($orderRows === []) { ?>
         <div class="card empty-shop">
             <h2>No orders yet</h2>
@@ -242,6 +244,7 @@ $paymentLabels = [
             <?php } ?>
         </div>
     <?php } ?>
+</div>
 </main>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>
