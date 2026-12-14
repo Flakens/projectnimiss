@@ -1072,6 +1072,54 @@ h1, h2, h3, p { margin-top: 0; }
     display: grid;
     gap: 14px;
 }
+.order-history-tabs {
+    margin-bottom: 14px;
+    padding: 5px;
+    display: inline-grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 5px;
+    border: 1px solid var(--market-border);
+    border-radius: 12px;
+    background: #252a27;
+    box-shadow: 0 10px 24px rgba(0,0,0,.12);
+}
+.order-history-tab {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #bcc5bc;
+    font-size: 13px;
+    font-weight: 800;
+    transition: background 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+.order-history-tab span {
+    min-width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #3a433d;
+    color: #dfe5df;
+    font-size: 11px;
+}
+.order-history-tab:hover {
+    border-color: #59655b;
+    background: #303732;
+    color: #edf0eb;
+}
+.order-history-tab.is-active {
+    border-color: #71816d;
+    background: rgba(91,127,78,.22);
+    color: #e5f4dc;
+    transform: translateY(-1px);
+}
+.order-history-tab.is-active span { background: #91b77d; color: #263126; }
 .order-history-card { overflow: hidden; }
 .order-history-header {
     padding: 14px 16px;

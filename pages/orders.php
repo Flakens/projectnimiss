@@ -29,7 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($error === null) {
-        header('Location: orders.php?status=updated');
+        $panel = $isSeller ? '&panel=sales' : '';
+        header('Location: orders.php?status=updated' . $panel);
         exit();
     }
 }
@@ -39,9 +40,14 @@ if ($isAdmin) {
     $pageHeading = 'All order history';
     $pageDescription = 'Review every order placed across the marketplace.';
 } elseif ($role === 'seller') {
-    $orderRows = $orders->fetchForSeller($userId);
-    $pageHeading = 'Sales history';
-    $pageDescription = 'Orders containing products from your store.';
+    $salesRows = $orders->fetchForSeller($userId);
+    $purchaseRows = $orders->fetchForBuyer($userId);
+    $activePanel = ($_GET['panel'] ?? '') === 'purchases' ? 'purchases' : 'sales';
+    $orderRows = $activePanel === 'purchases' ? $purchaseRows : $salesRows;
+    $pageHeading = $activePanel === 'purchases' ? 'My purchases' : 'Sales history';
+    $pageDescription = $activePanel === 'purchases'
+        ? 'View products you bought from the marketplace.'
+        : 'Orders containing products from your store.';
 } else {
     $orderRows = $orders->fetchForBuyer($userId);
     $pageHeading = 'My orders';
@@ -82,13 +88,36 @@ $paymentLabels = [
         <div class="notice notice-success" role="status">Order status updated.</div>
     <?php } ?>
 
+    <?php if ($isSeller) { ?>
+        <div class="order-history-tabs" role="tablist" aria-label="Seller order history">
+            <a
+                class="order-history-tab <?php echo $activePanel === 'sales' ? 'is-active' : ''; ?>"
+                href="orders.php?panel=sales"
+                role="tab"
+                aria-selected="<?php echo $activePanel === 'sales' ? 'true' : 'false'; ?>">
+                Sales
+                <span><?php echo count($salesRows); ?></span>
+            </a>
+            <a
+                class="order-history-tab <?php echo $activePanel === 'purchases' ? 'is-active' : ''; ?>"
+                href="orders.php?panel=purchases"
+                role="tab"
+                aria-selected="<?php echo $activePanel === 'purchases' ? 'true' : 'false'; ?>">
+                My purchases
+                <span><?php echo count($purchaseRows); ?></span>
+            </a>
+        </div>
+    <?php } ?>
+
     <?php if ($orderRows === []) { ?>
         <div class="card empty-shop">
             <h2>No orders yet</h2>
             <p class="text-muted">
-                <?php echo $role === 'customer'
+                <?php echo $isSeller && $activePanel === 'purchases'
+                    ? 'Products you purchase will appear here.'
+                    : ($role === 'customer'
                     ? 'Your completed purchases will appear here.'
-                    : 'Marketplace orders containing your products will appear here.'; ?>
+                    : 'Marketplace orders containing your products will appear here.'); ?>
             </p>
             <a class="button button-success" href="shop.php">Browse shop</a>
         </div>
@@ -157,8 +186,8 @@ $paymentLabels = [
                                 <span>Total</span>
                                 <strong>₱<?php echo number_format((float) $order['total_amount'], 2); ?></strong>
                             </div>
-                            <?php if ($canUpdateStatus) { ?>
-                                <form class="order-status-form" method="post" action="orders.php">
+                            <?php if ($canUpdateStatus && !($isSeller && $activePanel === 'purchases')) { ?>
+                                <form class="order-status-form" method="post" action="orders.php?panel=sales">
                                     <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
                                     <input type="hidden" name="order_id" value="<?php echo (int) $order['id']; ?>">
                                     <label for="orderStatus-<?php echo (int) $order['id']; ?>">Order status</label>
