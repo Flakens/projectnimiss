@@ -355,14 +355,21 @@ class Order
         $buyerStmt->close();
 
         if ($buyerRow !== null && $buyerRow['user_id'] !== null) {
-            $notificationStmt = $this->connection->prepare(
-                'INSERT INTO purchase_notifications (buyer_id, order_id, order_status)
-                 VALUES (?, ?, ?)'
-            );
             $buyerId = (int) $buyerRow['user_id'];
-            $notificationStmt->bind_param('iis', $buyerId, $orderId, $orderStatus);
-            $notificationStmt->execute();
-            $notificationStmt->close();
+            try {
+                $notificationStmt = $this->connection->prepare(
+                    'INSERT INTO purchase_notifications (buyer_id, order_id, order_status)
+                     VALUES (?, ?, ?)'
+                );
+                $notificationStmt->bind_param('iis', $buyerId, $orderId, $orderStatus);
+                $notificationStmt->execute();
+                $notificationStmt->close();
+            } catch (mysqli_sql_exception $exception) {
+                if ((int) $exception->getCode() !== 1146) {
+                    $this->connection->rollback();
+                    throw $exception;
+                }
+            }
         }
 
         $this->connection->commit();
