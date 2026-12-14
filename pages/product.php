@@ -178,7 +178,7 @@ include __DIR__ . '/../layout/topbar.php';
                     <a href="<?php echo escapeHtml($reviewLoginUrl); ?>">Log in</a> after purchasing to leave a review.
                 </p>
             <?php } elseif (!$reviewEligible) { ?>
-                <p class="text-muted">Only verified buyers can leave a review for this product.</p>
+                <p class="text-muted">Only buyers with a delivered order can leave a verified review.</p>
             <?php } elseif ($hasReviewed) { ?>
                 <p class="text-muted">You have already reviewed this product.</p>
             <?php } else { ?>

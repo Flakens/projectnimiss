@@ -1072,6 +1072,23 @@ h1, h2, h3, p { margin-top: 0; }
     display: grid;
     gap: 14px;
 }
+.order-history-filter {
+    max-width: 860px;
+    margin-bottom: 14px;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) 150px 150px auto auto;
+    gap: 8px;
+    border: 1px solid var(--market-border);
+    border-radius: 12px;
+    background: var(--market-surface);
+}
+.order-history-filter .form-input { min-height: 38px; height: 38px; }
+.payment-status-form,
+.order-history-details form[data-confirm-cancel-order] { margin-top: 4px; }
+.payment-status-form { display: grid; gap: 7px; }
+.payment-status-form label { font-size: 12px; font-weight: 700; }
+.payment-status-form select { min-height: 38px; height: 38px; }
 .order-history-tabs {
     margin-bottom: 14px;
     padding: 5px;
@@ -1709,6 +1726,8 @@ h1, h2, h3, p { margin-top: 0; }
     .admin-user-table { min-width: 680px; }
     .admin-account-actions { flex-wrap: wrap; }
     .profile-layout { grid-template-columns: 1fr; }
+    .order-history-filter { grid-template-columns: 1fr 1fr; }
+    .order-history-filter input[type="search"] { grid-column: 1 / -1; }
     .order-history-body { grid-template-columns: 1fr; }
     .order-status-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
     .order-history-details {

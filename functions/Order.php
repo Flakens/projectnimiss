@@ -299,6 +299,40 @@ class Order
             return 'Order status can only move forward.';
         }
 
+        $this->connection->begin_transaction();
+
+        if ($orderStatus === 'cancelled') {
+            $itemStmt = $this->connection->prepare(
+                'SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL'
+            );
+            $itemStmt->bind_param('i', $orderId);
+            $itemStmt->execute();
+            $items = $itemStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $itemStmt->close();
+
+            $restockStmt = $this->connection->prepare(
+                'UPDATE products SET quantity = quantity + ? WHERE id = ?'
+            );
+            foreach ($items as $item) {
+                $productId = (int) $item['product_id'];
+                $quantity = (int) $item['quantity'];
+                $restockStmt->bind_param('ii', $quantity, $productId);
+                $restockStmt->execute();
+            }
+            $restockStmt->close();
+
+            $paymentStmt = $this->connection->prepare(
+                'UPDATE orders SET payment_status = CASE
+                    WHEN payment_method = \'cod\' THEN \'cancelled\'
+                    ELSE payment_status
+                 END
+                 WHERE id = ?'
+            );
+            $paymentStmt->bind_param('i', $orderId);
+            $paymentStmt->execute();
+            $paymentStmt->close();
+        }
+
         $stmt = $this->connection->prepare(
             'UPDATE orders SET order_status = ? WHERE id = ?'
         );
@@ -307,7 +341,69 @@ class Order
         $changed = $stmt->affected_rows > 0;
         $stmt->close();
 
-        return $changed ? null : 'The order status was not changed.';
+        if (!$changed) {
+            $this->connection->rollback();
+            return 'The order status was not changed.';
+        }
+
+        $buyerStmt = $this->connection->prepare(
+            'SELECT user_id FROM orders WHERE id = ?'
+        );
+        $buyerStmt->bind_param('i', $orderId);
+        $buyerStmt->execute();
+        $buyerRow = $buyerStmt->get_result()->fetch_assoc();
+        $buyerStmt->close();
+
+        if ($buyerRow !== null && $buyerRow['user_id'] !== null) {
+            $notificationStmt = $this->connection->prepare(
+                'INSERT INTO purchase_notifications (buyer_id, order_id, order_status)
+                 VALUES (?, ?, ?)'
+            );
+            $buyerId = (int) $buyerRow['user_id'];
+            $notificationStmt->bind_param('iis', $buyerId, $orderId, $orderStatus);
+            $notificationStmt->execute();
+            $notificationStmt->close();
+        }
+
+        $this->connection->commit();
+        return null;
+    }
+
+    public function cancelForBuyer(int $buyerId, int $orderId): ?string
+    {
+        $stmt = $this->connection->prepare(
+            'SELECT order_status FROM orders WHERE id = ? AND user_id = ?'
+        );
+        $stmt->bind_param('ii', $orderId, $buyerId);
+        $stmt->execute();
+        $order = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if ($order === null) {
+            return 'Order not found.';
+        }
+        if (!in_array($order['order_status'], ['confirmed', 'pending'], true)) {
+            return 'This order can no longer be cancelled.';
+        }
+
+        return $this->updateStatus($orderId, 'cancelled');
+    }
+
+    public function updatePaymentStatus(int $orderId, string $paymentStatus): ?string
+    {
+        if (!in_array($paymentStatus, ['pending', 'paid', 'preview', 'refunded', 'cancelled'], true)) {
+            return 'Invalid payment status.';
+        }
+
+        $stmt = $this->connection->prepare(
+            'UPDATE orders SET payment_status = ? WHERE id = ?'
+        );
+        $stmt->bind_param('si', $paymentStatus, $orderId);
+        $stmt->execute();
+        $changed = $stmt->affected_rows > 0;
+        $stmt->close();
+
+        return $changed ? null : 'The payment status was not changed.';
     }
 
     public function updateStatusForSeller(int $sellerId, int $orderId, string $orderStatus): ?string

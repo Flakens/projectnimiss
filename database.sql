@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS orders (
     delivery_address VARCHAR(2000) NOT NULL,
     total_amount DECIMAL(12, 2) UNSIGNED NOT NULL,
     payment_method ENUM('gcash', 'cod', 'card') NOT NULL DEFAULT 'cod',
-    payment_status ENUM('pending', 'preview') NOT NULL DEFAULT 'pending',
+    payment_status ENUM('pending', 'paid', 'preview', 'refunded', 'cancelled') NOT NULL DEFAULT 'pending',
     order_status ENUM('pending', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled') NOT NULL DEFAULT 'confirmed',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -123,6 +123,23 @@ CREATE TABLE IF NOT EXISTS seller_notifications (
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS purchase_notifications (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    buyer_id INT UNSIGNED NOT NULL,
+    order_id BIGINT UNSIGNED NOT NULL,
+    order_status ENUM('confirmed','preparing','out_for_delivery','delivered','cancelled') NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (id),
+    KEY index_purchase_notifications_unread (buyer_id, read_at, created_at),
+    CONSTRAINT fk_purchase_notifications_buyer
+        FOREIGN KEY (buyer_id) REFERENCES users (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_purchase_notifications_order
+        FOREIGN KEY (order_id) REFERENCES orders (id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS product_reviews (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     product_id INT UNSIGNED NOT NULL,
@@ -144,6 +161,8 @@ CREATE TABLE IF NOT EXISTS product_reviews (
 -- For existing installations, also run database-migrations/add_seller_marketplace.sql.
 -- For existing installations, also run database-migrations/add_orders.sql.
 -- For existing installations, also run database-migrations/add_seller_notifications.sql.
+-- For buyer status notifications, run database-migrations/add_buyer_notifications.sql.
+-- For expanded payment states, run database-migrations/update_order_payment_status.sql.
 -- For existing installations, also run database-migrations/add_product_reviews.sql.
 -- For existing installations, also run database-migrations/add_product_categories.sql.
 -- Promote the initial administrator with database-migrations/promote_flakens_to_admin.sql.

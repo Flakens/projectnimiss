@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../functions/auth.php';
 require_once __DIR__ . '/../functions/cart.php';
 require_once __DIR__ . '/../functions/SellerNotification.php';
+require_once __DIR__ . '/../functions/PurchaseNotification.php';
 $loggedIn = isLoggedIn();
 $cartCount = cartItemCount();
 $userRole = $loggedIn ? currentUserRole() : null;
@@ -12,10 +13,17 @@ $isAdmin = $userRole === 'admin';
 $isOwner = $currentUsername !== null && strcasecmp($currentUsername, 'flakens') === 0;
 $sellerNotificationCount = 0;
 $sellerNotifications = [];
+$purchaseNotificationCount = 0;
+$purchaseNotifications = [];
 if ($canManageProducts) {
     $sellerNotificationService = new SellerNotification();
     $sellerNotificationCount = $sellerNotificationService->unreadCount((int) $_SESSION['user_id']);
     $sellerNotifications = $isAdmin ? [] : $sellerNotificationService->fetchUnreadForSeller((int) $_SESSION['user_id']);
+}
+if ($loggedIn) {
+    $purchaseNotificationService = new PurchaseNotification();
+    $purchaseNotificationCount = $purchaseNotificationService->unreadCount((int) $_SESSION['user_id']);
+    $purchaseNotifications = $purchaseNotificationService->fetchUnread((int) $_SESSION['user_id']);
 }
 ?>
 <nav class="topbar">
@@ -77,6 +85,37 @@ if ($canManageProducts) {
                                             <?php echo escapeHtml($sellerNotification['product_name']); ?>
                                         </strong>
                                         <small><?php echo escapeHtml($sellerNotification['created_at']); ?></small>
+                                    </a>
+                                <?php } ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php } ?>
+                <?php if ($purchaseNotifications !== []) { ?>
+                    <div class="notification-menu purchase-notification-menu">
+                        <button class="notification-trigger" type="button" aria-expanded="false" aria-controls="purchaseNotificationMenu">
+                            <span aria-hidden="true">&#9734;</span>
+                            <span class="notification-count"><?php echo $purchaseNotificationCount > 99 ? '99+' : $purchaseNotificationCount; ?></span>
+                            <span class="sr-only">Order notifications</span>
+                        </button>
+                        <div class="notification-dropdown" id="purchaseNotificationMenu" hidden>
+                            <div class="notification-dropdown-header">
+                                <strong>Order updates</strong>
+                                <a href="orders.php?panel=purchases">View orders</a>
+                            </div>
+                            <div class="notification-dropdown-list">
+                                <?php foreach (array_slice($purchaseNotifications, 0, 5) as $purchaseNotification) {
+                                    $purchaseLabels = [
+                                        'confirmed' => 'Confirmed',
+                                        'preparing' => 'Preparing',
+                                        'out_for_delivery' => 'Out for delivery',
+                                        'delivered' => 'Delivered',
+                                        'cancelled' => 'Cancelled',
+                                    ];
+                                    ?>
+                                    <a class="notification-dropdown-item" href="orders.php?panel=purchases">
+                                        <strong>Order #<?php echo (int) $purchaseNotification['order_id']; ?>: <?php echo escapeHtml($purchaseLabels[$purchaseNotification['order_status']] ?? ucfirst($purchaseNotification['order_status'])); ?></strong>
+                                        <small><?php echo escapeHtml($purchaseNotification['created_at']); ?></small>
                                     </a>
                                 <?php } ?>
                             </div>

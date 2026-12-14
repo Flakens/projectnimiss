@@ -17,6 +17,6 @@
     </div>
 </dialog>
 
-<script src="../assets/app.js?v=32"></script>
+<script src="../assets/app.js?v=33"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ class ProductReview
             'SELECT 1
              FROM orders o
              INNER JOIN order_items oi ON oi.order_id = o.id
-             WHERE o.user_id = ? AND oi.product_id = ?
+             WHERE o.user_id = ? AND oi.product_id = ? AND o.order_status = \'delivered\'
              LIMIT 1'
         );
         $stmt->bind_param('ii', $userId, $productId);

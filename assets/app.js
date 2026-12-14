@@ -135,6 +135,38 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
+        document.querySelectorAll('[data-confirm-cancel-order]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                requestActionConfirmation({
+                    eyebrow: 'Buyer cancellation',
+                    title: 'Cancel this order?',
+                    message: 'This order will be cancelled and stock may be restored.',
+                    icon: '×',
+                    danger: true,
+                    confirmLabel: 'Cancel order'
+                }, function (confirmed) {
+                    if (confirmed) form.submit();
+                });
+            });
+        });
+
+        document.querySelectorAll('.payment-status-form').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                var select = form.querySelector('select[name="payment_status"]');
+                requestActionConfirmation({
+                    eyebrow: 'Payment',
+                    title: 'Update payment status?',
+                    message: 'Set this payment to ' + select.options[select.selectedIndex].text + '.',
+                    icon: '₱',
+                    confirmLabel: 'Update payment'
+                }, function (confirmed) {
+                    if (confirmed) form.submit();
+                });
+            });
+        });
+
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && !navMenu.hidden) {
                 closeNavigation(true);
