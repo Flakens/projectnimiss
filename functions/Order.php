@@ -265,6 +265,41 @@ class Order
         }
 
         $stmt = $this->connection->prepare(
+            'SELECT order_status FROM orders WHERE id = ?'
+        );
+        $stmt->bind_param('i', $orderId);
+        $stmt->execute();
+        $result = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if ($result === null) {
+            return 'Order not found.';
+        }
+
+        $currentStatus = (string) $result['order_status'];
+        $progress = [
+            'pending' => 0,
+            'confirmed' => 1,
+            'preparing' => 2,
+            'out_for_delivery' => 3,
+            'delivered' => 4,
+            'cancelled' => 5,
+        ];
+
+        if (!isset($progress[$currentStatus])) {
+            return 'The current order status is invalid.';
+        }
+
+        if (in_array($currentStatus, ['delivered', 'cancelled'], true)) {
+            return 'A delivered or cancelled order cannot be changed.';
+        }
+
+        if ($orderStatus !== 'cancelled'
+            && $progress[$orderStatus] <= $progress[$currentStatus]) {
+            return 'Order status can only move forward.';
+        }
+
+        $stmt = $this->connection->prepare(
             'UPDATE orders SET order_status = ? WHERE id = ?'
         );
         $stmt->bind_param('si', $orderStatus, $orderId);
@@ -273,5 +308,32 @@ class Order
         $stmt->close();
 
         return $changed ? null : 'The order status was not changed.';
+    }
+
+    public function updateStatusForSeller(int $sellerId, int $orderId, string $orderStatus): ?string
+    {
+        if (!in_array($orderStatus, [
+            'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled'
+        ], true)) {
+            return 'Invalid order status.';
+        }
+
+        $stmt = $this->connection->prepare(
+            'SELECT 1
+             FROM order_items oi
+             JOIN products p ON p.id = oi.product_id
+             WHERE oi.order_id = ? AND p.seller_id = ?
+             LIMIT 1'
+        );
+        $stmt->bind_param('ii', $orderId, $sellerId);
+        $stmt->execute();
+        $ownsOrder = $stmt->get_result()->num_rows === 1;
+        $stmt->close();
+
+        if (!$ownsOrder) {
+            return 'You can only update orders containing your products.';
+        }
+
+        return $this->updateStatus($orderId, $orderStatus);
     }
 }

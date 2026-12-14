@@ -1101,6 +1101,54 @@ h1, h2, h3, p { margin-top: 0; }
 .order-status-out-for-delivery { border-color: #6d8ba5; color: #c7dbea; }
 .order-status-delivered { border-color: #729267; background: #30432c; color: #dfead9; }
 .order-status-cancelled { border-color: #976969; background: #4a3030; color: #f1dada; }
+.order-status-timeline {
+    margin: 0;
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--market-border);
+    list-style: none;
+}
+.order-status-step {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    color: #7f8980;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
+.order-status-step::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    right: 50%;
+    width: 100%;
+    height: 2px;
+    background: #4a514c;
+}
+.order-status-step:first-child::before { display: none; }
+.order-status-step > span {
+    width: 18px;
+    height: 18px;
+    position: relative;
+    z-index: 1;
+    border: 2px solid #697068;
+    border-radius: 50%;
+    background: #252a27;
+}
+.order-status-step.is-complete,
+.order-status-step.is-current { color: #dfead9; }
+.order-status-step.is-complete > span,
+.order-status-step.is-current > span {
+    border-color: #91b77d;
+    background: #91b77d;
+}
+.order-status-step.is-complete::before { background: #91b77d; }
+.order-status-step.is-current > span {
+    box-shadow: 0 0 0 4px rgba(145,183,125,.14);
+}
 .order-history-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 220px;
@@ -1442,6 +1490,7 @@ h1, h2, h3, p { margin-top: 0; }
     .admin-account-actions { flex-wrap: wrap; }
     .profile-layout { grid-template-columns: 1fr; }
     .order-history-body { grid-template-columns: 1fr; }
+    .order-status-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
     .order-history-details {
         padding-top: 12px;
         padding-left: 0;

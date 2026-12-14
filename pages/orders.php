@@ -9,6 +9,8 @@ $orders = new Order();
 $error = null;
 $role = currentUserRole();
 $isAdmin = $role === 'admin';
+$isSeller = $role === 'seller';
+$canUpdateStatus = $isAdmin || $isSeller;
 $userId = (int) $_SESSION['user_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -16,10 +18,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
     $orderStatus = is_string($_POST['order_status'] ?? null) ? $_POST['order_status'] : '';
 
-    if (!$isAdmin) {
-        $error = 'Only administrators can update order status.';
+    if (!$canUpdateStatus) {
+        $error = 'Only sellers and administrators can update order status.';
     } elseif ($orderId === false || $orderId < 1) {
         $error = 'Invalid order.';
+    } elseif ($isSeller) {
+        $error = $orders->updateStatusForSeller($userId, (int) $orderId, $orderStatus);
     } else {
         $error = $orders->updateStatus((int) $orderId, $orderStatus);
     }
@@ -107,6 +111,26 @@ $paymentLabels = [
                             <?php echo escapeHtml($statusLabels[$orderStatus] ?? ucfirst($orderStatus)); ?>
                         </span>
                     </div>
+                    <?php if ($orderStatus !== 'cancelled') { ?>
+                        <ol class="order-status-timeline" aria-label="Order progress">
+                            <?php
+                            $timelineStatuses = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+                            $timelineIndex = array_search($orderStatus, $timelineStatuses, true);
+                            foreach ($timelineStatuses as $index => $timelineStatus) {
+                                $timelineClass = 'order-status-step';
+                                if ($timelineIndex !== false && $index < $timelineIndex) {
+                                    $timelineClass .= ' is-complete';
+                                } elseif ($index === $timelineIndex) {
+                                    $timelineClass .= ' is-current';
+                                }
+                                ?>
+                                <li class="<?php echo $timelineClass; ?>">
+                                    <span aria-hidden="true"></span>
+                                    <?php echo escapeHtml($statusLabels[$timelineStatus]); ?>
+                                </li>
+                            <?php } ?>
+                        </ol>
+                    <?php } ?>
 
                     <div class="order-history-body">
                         <div class="order-history-items">
@@ -133,7 +157,7 @@ $paymentLabels = [
                                 <span>Total</span>
                                 <strong>₱<?php echo number_format((float) $order['total_amount'], 2); ?></strong>
                             </div>
-                            <?php if ($isAdmin) { ?>
+                            <?php if ($canUpdateStatus) { ?>
                                 <form class="order-status-form" method="post" action="orders.php">
                                     <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
                                     <input type="hidden" name="order_id" value="<?php echo (int) $order['id']; ?>">
