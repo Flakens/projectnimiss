@@ -206,6 +206,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (quantityDialog) {
         var quantityDialogInput = document.getElementById('quantityDialogInput');
         var quantityDialogPrice = 0;
+        var quantityDialogUnit = 'piece';
 
         var formatPeso = function (amount) {
             return '₱' + amount.toLocaleString('en-PH', {
@@ -215,9 +216,10 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         var updateQuantityTotal = function () {
-            var maximum = parseInt(quantityDialogInput.max, 10) || 1;
-            var quantity = parseInt(quantityDialogInput.value, 10);
-            if (!quantity || quantity < 1) {
+            var maximum = parseFloat(quantityDialogInput.max) || 1;
+            var minimum = quantityDialogUnit === 'kg' ? 0.25 : 1;
+            var quantity = parseFloat(quantityDialogInput.value);
+            if (!quantity || quantity < minimum) {
                 document.getElementById('quantityDialogTotal').textContent = '₱0.00';
                 return;
             }
@@ -227,11 +229,17 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         var normalizeQuantityInput = function () {
-            var maximum = parseInt(quantityDialogInput.max, 10) || 1;
-            var quantity = parseInt(quantityDialogInput.value, 10);
-            if (!quantity || quantity < 1) quantity = 1;
+            var maximum = parseFloat(quantityDialogInput.max) || 1;
+            var minimum = quantityDialogUnit === 'kg' ? 0.25 : 1;
+            var quantity = parseFloat(quantityDialogInput.value);
+            if (!quantity || quantity < minimum) quantity = minimum;
             if (quantity > maximum) quantity = maximum;
-            quantityDialogInput.value = quantity;
+            if (quantityDialogUnit === 'kg') {
+                quantity = Math.round(quantity * 4) / 4;
+                quantityDialogInput.value = quantity.toFixed(2);
+            } else {
+                quantityDialogInput.value = Math.floor(quantity);
+            }
             updateQuantityTotal();
         };
 
@@ -255,11 +263,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('quantityDialogProductId').value = button.dataset.productId;
                 document.getElementById('quantityDialogAction').value = action;
                 quantityDialogInput.max = maximumQuantity;
-                quantityDialogInput.value = '1';
+                quantityDialogUnit = button.dataset.saleUnit === 'kg' ? 'kg' : 'piece';
+                quantityDialogInput.step = quantityDialogUnit === 'kg' ? '0.25' : '1';
+                quantityDialogInput.min = quantityDialogUnit === 'kg' ? '0.25' : '1';
+                quantityDialogInput.value = quantityDialogUnit === 'kg' ? '0.25' : '1';
                 quantityDialogPrice = productPrice;
                 document.getElementById('quantityDialogProductName').textContent = productName;
                 document.getElementById('quantityDialogUnitPrice').textContent =
-                    formatPeso(productPrice) + ' each';
+                    formatPeso(productPrice) + (button.dataset.saleUnit === 'kg' ? ' / kg' : ' each');
                 document.getElementById('quantityDialogImage').src = productImage;
                 document.getElementById('quantityDialogImage').alt = productName;
                 document.getElementById('productQuantityTitle').textContent =
@@ -268,7 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     ? 'Continue to checkout'
                     : 'Add to cart';
                 document.getElementById('quantityDialogHelp').textContent =
-                    maximumQuantity + ' available';
+                    maximumQuantity + (button.dataset.saleUnit === 'kg' ? ' kg available' : ' available');
                 updateQuantityTotal();
                 quantityDialog.showModal();
                 quantityDialog.classList.remove('is-closing');
@@ -283,10 +294,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
         quantityDialog.querySelectorAll('[data-quantity-step]').forEach(function (button) {
             button.addEventListener('click', function () {
-                var maximum = parseInt(quantityDialogInput.max, 10) || 1;
-                var current = parseInt(quantityDialogInput.value, 10) || 1;
-                quantityDialogInput.value = Math.max(1, Math.min(maximum,
-                    current + parseInt(button.dataset.quantityStep, 10)));
+                var maximum = parseFloat(quantityDialogInput.max) || 1;
+                var minimum = quantityDialogUnit === 'kg' ? 0.25 : 1;
+                var current = parseFloat(quantityDialogInput.value) || minimum;
+                var step = quantityDialogUnit === 'kg' ? 0.25 : 1;
+                var next = Math.max(minimum, Math.min(maximum, current + (parseFloat(button.dataset.quantityStep) * step)));
+                quantityDialogInput.value = quantityDialogUnit === 'kg' ? next.toFixed(2) : String(Math.floor(next));
                 updateQuantityTotal();
             });
         });
@@ -299,11 +312,109 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    var cartItemCheckboxes = Array.prototype.slice.call(
+        document.querySelectorAll('.cart-item-select')
+    );
+    var cartCheckoutForm = document.getElementById('cartCheckoutForm');
+    var selectAllCartItems = document.getElementById('selectAllCartItems');
+
+    if (cartCheckoutForm && cartItemCheckboxes.length) {
+        var updateSelectAllCartItems = function () {
+            if (!selectAllCartItems) return;
+            var checkedCount = cartItemCheckboxes.filter(function (checkbox) {
+                return checkbox.checked;
+            }).length;
+            selectAllCartItems.checked = checkedCount === cartItemCheckboxes.length;
+        };
+
+        cartItemCheckboxes.forEach(function (checkbox) {
+            checkbox.addEventListener('change', updateSelectAllCartItems);
+        });
+
+        if (selectAllCartItems) {
+            selectAllCartItems.addEventListener('change', function () {
+                cartItemCheckboxes.forEach(function (checkbox) {
+                    checkbox.checked = selectAllCartItems.checked;
+                });
+            });
+        }
+
+        cartCheckoutForm.addEventListener('submit', function (event) {
+            cartCheckoutForm.querySelectorAll('input[name="selected_items[]"]').forEach(function (input) {
+                input.remove();
+            });
+
+            var checkedItems = cartItemCheckboxes.filter(function (checkbox) {
+                return checkbox.checked;
+            });
+
+            if (checkedItems.length === 0) {
+                event.preventDefault();
+                requestActionConfirmation({
+                    eyebrow: 'Cart selection',
+                    title: 'Select at least one product',
+                    message: 'Choose a product to include in this checkout.',
+                    icon: '!',
+                    confirmLabel: 'Got it'
+                }, function () {});
+                return;
+            }
+
+            checkedItems.forEach(function (checkbox) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'selected_items[]';
+                input.value = checkbox.value;
+                cartCheckoutForm.appendChild(input);
+            });
+        });
+    }
+
     document.querySelectorAll('[data-dialog-open]').forEach(function (button) {
         button.addEventListener('click', function () {
             var dialog = document.getElementById(button.dataset.dialogOpen);
             if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
         });
+    });
+
+    var configureStockUnit = function (categorySelect, quantityInput, label, help, priceLabel) {
+        if (!categorySelect || !quantityInput) return;
+        var update = function () {
+            var category = categorySelect.value.toLowerCase();
+            var isWeightBased = ['meat', 'seafood', 'vegetables', 'fruits'].includes(category);
+            quantityInput.step = isWeightBased ? '0.25' : '1';
+            quantityInput.min = isWeightBased ? '0.25' : '0';
+            if (isWeightBased && parseFloat(quantityInput.value) < 0.25) {
+                quantityInput.value = '0.25';
+            }
+            if (label) label.textContent = isWeightBased ? 'Stock in kilograms' : 'Stock quantity';
+            if (help) help.textContent = isWeightBased
+                ? 'Set stock by kilogram, in 0.25 kg increments.'
+                : 'Use whole pieces for piece-based products.';
+            if (priceLabel) priceLabel.textContent = isWeightBased ? 'Price per kilogram (₱)' : 'Price (₱)';
+        };
+        categorySelect.addEventListener('change', update);
+        update();
+    };
+
+    configureStockUnit(
+        document.getElementById('addProductCategory'),
+        document.getElementById('addProductQuantity'),
+        document.getElementById('addProductQuantityLabel'),
+        document.getElementById('addProductQuantityHelp'),
+        document.getElementById('addProductPriceLabel')
+    );
+
+    document.querySelectorAll('[id^="editProductCategory-"]').forEach(function (categorySelect) {
+        var id = categorySelect.id.replace('editProductCategory-', '');
+        var quantityInput = document.getElementById('editProductQuantity-' + id);
+        configureStockUnit(
+            categorySelect,
+            quantityInput,
+            quantityInput ? quantityInput.closest('.form-group').querySelector('label') : null,
+            null,
+            document.querySelector('label[for="editProductPrice-' + id + '"]')
+        );
     });
 
     document.querySelectorAll('[data-image-preview]').forEach(function (select) {
@@ -362,6 +473,18 @@ document.addEventListener('DOMContentLoaded', function () {
         actionConfirmDialog.showModal();
         cancel.focus();
     };
+
+    if (new URLSearchParams(window.location.search).get('profile_required') === '1') {
+        requestActionConfirmation({
+            eyebrow: 'Checkout details',
+            title: 'Fill up this form first',
+            message: 'Complete your name, phone number, email, and delivery address before checking out.',
+            icon: '!',
+            confirmLabel: 'Complete profile'
+        }, function (confirmed) {
+            if (confirmed) window.location.assign('profile.php?return_to=cart.php');
+        });
+    }
 
     document.querySelectorAll('[data-order-status-picker]').forEach(function (picker) {
         var trigger = picker.querySelector('.order-status-trigger');
@@ -503,9 +626,9 @@ document.addEventListener('DOMContentLoaded', function () {
             var preview = document.getElementById('paymentPreviewText');
             if (!preview) return;
             if (input.value === 'gcash') {
-                preview.textContent = 'GCash is selected for your order record. Live GCash payment is not processed in this preview.';
+                preview.textContent = 'GCash is a payment selection preview only. No live GCash payment is processed.';
             } else if (input.value === 'card') {
-                preview.textContent = 'Card is selected for your order record. No card number is collected and no card payment is processed.';
+                preview.textContent = 'Card is a payment selection preview only. No card number is collected and no live payment is processed.';
             } else {
                 preview.textContent = 'Cash on delivery is available. Pay with cash when your order arrives.';
             }
@@ -551,10 +674,16 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-upload-preview]').forEach(function (input) {
         var preview = document.getElementById(input.dataset.uploadPreview);
         if (!preview) return;
+        var empty = document.getElementById('addProductUploadEmpty');
 
         input.addEventListener('change', function () {
             var file = input.files && input.files[0];
-            if (!file) return;
+            if (!file) {
+                preview.hidden = true;
+                preview.removeAttribute('src');
+                if (empty) empty.hidden = false;
+                return;
+            }
 
             var sampleInputs = input.form
                 ? input.form.querySelectorAll('input[name="sample_image"]')
@@ -567,10 +696,25 @@ document.addEventListener('DOMContentLoaded', function () {
             reader.addEventListener('load', function () {
                 preview.src = reader.result;
                 preview.hidden = false;
+                if (empty) empty.hidden = true;
             });
             reader.readAsDataURL(file);
         });
     });
+
+    var addProductModal = document.getElementById('addProductModal');
+    if (addProductModal) {
+        var addPreview = document.getElementById('addProductUploadPreview');
+        var addEmpty = document.getElementById('addProductUploadEmpty');
+        addProductModal.querySelectorAll('input[name="sample_image"]').forEach(function (sampleInput) {
+            sampleInput.addEventListener('change', function () {
+                if (!sampleInput.checked || !addPreview) return;
+                addPreview.src = sampleInput.value;
+                addPreview.hidden = false;
+                if (addEmpty) addEmpty.hidden = true;
+            });
+        });
+    }
 
     document.querySelectorAll('dialog').forEach(function (dialog) {
         dialog.querySelectorAll('[data-dialog-close]').forEach(function (button) {

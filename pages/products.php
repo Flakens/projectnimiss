@@ -116,10 +116,10 @@ $dashboardStockCount = 0;
 $dashboardLowStockCount = 0;
 $dashboardSoldOutCount = 0;
 foreach ($productRows as $dashboardRow) {
-    $dashboardStockCount += (int) $dashboardRow['quantity'];
-    if ((int) $dashboardRow['quantity'] === 0) {
+    $dashboardStockCount += (float) $dashboardRow['quantity'];
+    if ((float) $dashboardRow['quantity'] === 0) {
         $dashboardSoldOutCount++;
-    } elseif ((int) $dashboardRow['quantity'] <= 5) {
+    } elseif ((float) $dashboardRow['quantity'] <= 5) {
         $dashboardLowStockCount++;
     }
 }
@@ -266,20 +266,20 @@ include __DIR__ . '/../layout/topbar.php';
                             <td><?php echo escapeHtml($row['category']); ?></td>
                             <td>₱<?php echo number_format((float) $row['price'], 2); ?></td>
                             <td>
-                                <?php if ((int) $row['quantity'] === 0) { ?>
+                                <?php if ((float) $row['quantity'] === 0) { ?>
                                     <span class="inventory-status inventory-status-sold-out">
                                         <span aria-hidden="true"></span>
                                         Sold out
                                     </span>
-                                <?php } elseif ((int) $row['quantity'] <= 5) { ?>
+                                <?php } elseif ((float) $row['quantity'] <= 5) { ?>
                                     <span class="inventory-status inventory-status-low">
                                         <span aria-hidden="true"></span>
-                                        Low · <?php echo (int) $row['quantity']; ?> left
+                                        Low · <?php echo escapeHtml(formatSaleQuantity((float) $row['quantity'], (string) $row['category'])); ?> left
                                     </span>
                                 <?php } else { ?>
                                     <span class="inventory-status inventory-status-in-stock">
                                         <span aria-hidden="true"></span>
-                                        In stock · <?php echo (int) $row['quantity']; ?>
+                                        In stock · <?php echo escapeHtml(formatSaleQuantity((float) $row['quantity'], (string) $row['category'])); ?>
                                     </span>
                                 <?php } ?>
                             </td>
@@ -331,71 +331,123 @@ include __DIR__ . '/../layout/topbar.php';
     </dialog>
 <?php } ?>
 
-<dialog class="app-dialog" id="addProductModal" aria-labelledby="addProductTitle">
+<dialog class="app-dialog add-product-dialog" id="addProductModal" aria-labelledby="addProductTitle">
     <div class="dialog-content">
-            <div class="dialog-header">
-                <h2 id="addProductTitle">Add product</h2>
-                <button type="button" class="dialog-close" data-dialog-close aria-label="Close">&times;</button>
+        <div class="dialog-header add-product-header">
+            <div>
+                <span class="dialog-eyebrow">Seller inventory</span>
+                <h2 id="addProductTitle">Add a new product</h2>
             </div>
-            <form method="post" action="products.php" enctype="multipart/form-data">
-                <div class="dialog-body">
-                    <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
-                    <input type="hidden" name="action" value="add">
-                    <div class="form-group">
-                        <label for="addProductName">Product name</label>
-                        <input class="form-input" type="text" id="addProductName" name="product" maxlength="150" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="addProductCategory">Category</label>
-                        <select class="form-input" id="addProductCategory" name="category" required>
-                            <option value="" selected disabled>Choose a category</option>
-                            <?php foreach ($availableCategories as $category) { ?>
-                                <option value="<?php echo escapeHtml($category); ?>"><?php echo escapeHtml($category); ?></option>
-                            <?php } ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="addProductPrice">Price (₱)</label>
-                        <input class="form-input" type="number" id="addProductPrice" name="price" min="0" max="99999999.99" step="0.01" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="addProductQuantity">Quantity</label>
-                        <input class="form-input" type="number" id="addProductQuantity" name="quantity" min="0" step="1" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="addProductImage">Upload the actual product image</label>
-                        <input
-                            class="form-input"
-                            type="file"
-                            id="addProductImage"
-                            name="image"
-                            accept="image/jpeg,image/png,image/webp"
-                            data-upload-preview="addProductUploadPreview">
-                        <img class="product-upload-preview" id="addProductUploadPreview" alt="New product image preview" hidden>
-                        <div class="form-text">Recommended. JPG, PNG, or WebP, up to 5 MB.</div>
-                    </div>
-                    <div class="form-group">
-                        <label>Optional sample image</label>
-                        <div class="sample-image-picker" id="addProductSampleImage">
-                            <?php foreach ($imageChoices as $choice) { ?>
-                                <label class="sample-image-option">
-                                    <input type="radio" name="sample_image"
-                                        value="<?php echo escapeHtml($choice['path']); ?>">
-                                    <img src="<?php echo escapeHtml($choice['path']); ?>"
-                                        alt="<?php echo escapeHtml($choice['label']); ?>"
-                                        loading="lazy">
-                                    <span><?php echo escapeHtml($choice['label']); ?></span>
-                                </label>
-                            <?php } ?>
+            <button type="button" class="dialog-close" data-dialog-close aria-label="Close">&times;</button>
+        </div>
+        <form method="post" action="products.php" enctype="multipart/form-data">
+            <div class="dialog-body add-product-body">
+                <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
+                <input type="hidden" name="action" value="add">
+
+                <div class="add-product-layout">
+                    <section class="add-product-details" aria-label="Product details">
+                        <div class="form-section-heading">
+                            <span>01</span>
+                            <div>
+                                <strong>Product details</strong>
+                                <small>Give shoppers the essential information.</small>
+                            </div>
                         </div>
-                        <div class="form-text">Use only if a suitable sample photo is not available.</div>
+
+                        <div class="form-group">
+                            <label for="addProductName">Product name</label>
+                            <input class="form-input" type="text" id="addProductName" name="product"
+                                maxlength="150" placeholder="e.g. Fresh vine tomatoes" required>
+                        </div>
+
+                        <div class="add-product-field-grid">
+                            <div class="form-group">
+                                <label for="addProductCategory">Category</label>
+                                <select class="form-input" id="addProductCategory" name="category" required>
+                                    <option value="" selected disabled>Choose a category</option>
+                                    <?php foreach ($availableCategories as $category) { ?>
+                                        <option value="<?php echo escapeHtml($category); ?>"><?php echo escapeHtml($category); ?></option>
+                                    <?php } ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="addProductPrice" id="addProductPriceLabel">Price (₱)</label>
+                                <div class="currency-input">
+                                    <span>₱</span>
+                                    <input class="form-input" type="number" id="addProductPrice" name="price"
+                                        min="0" max="99999999.99" step="0.01" placeholder="0.00" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="addProductQuantity" id="addProductQuantityLabel">Stock quantity</label>
+                            <input class="form-input" type="number" id="addProductQuantity" name="quantity"
+                                min="0" step="1" placeholder="0" required>
+                            <div class="form-text" id="addProductQuantityHelp">Use whole pieces for non-meat products.</div>
+                        </div>
+                    </section>
+
+                    <aside class="add-product-media" aria-label="Product image">
+                        <div class="form-section-heading">
+                            <span>02</span>
+                            <div>
+                                <strong>Product image</strong>
+                                <small>Help it stand out in the shop.</small>
+                            </div>
+                        </div>
+
+                        <div class="product-upload-zone">
+                            <img class="product-upload-preview" id="addProductUploadPreview"
+                                alt="New product image preview" hidden>
+                            <label class="product-upload-empty" id="addProductUploadEmpty" for="addProductImage">
+                                <span class="upload-icon" aria-hidden="true">↑</span>
+                                <strong>Upload product photo</strong>
+                                <small>JPG, PNG or WebP · up to 5 MB</small>
+                            </label>
+                            <input
+                                class="product-upload-input"
+                                type="file"
+                                id="addProductImage"
+                                name="image"
+                                accept="image/jpeg,image/png,image/webp"
+                                data-upload-preview="addProductUploadPreview">
+                        </div>
+                        <label class="upload-change-button" for="addProductImage">Choose image</label>
+                    </aside>
+                </div>
+
+                <section class="add-product-samples" aria-labelledby="addProductSamplesTitle">
+                    <div class="form-section-heading">
+                        <span>03</span>
+                        <div>
+                            <strong id="addProductSamplesTitle">Or use a sample image</strong>
+                            <small>Optional · use only when you do not have an actual photo.</small>
+                        </div>
                     </div>
-                </div>
-                <div class="dialog-footer">
-                    <button class="button button-secondary" type="button" data-dialog-close>Cancel</button>
-                    <button class="button button-success" type="submit">Save product</button>
-                </div>
-            </form>
+                    <div class="sample-image-picker" id="addProductSampleImage">
+                        <?php foreach ($imageChoices as $choice) { ?>
+                            <label class="sample-image-option">
+                                <input type="radio" name="sample_image"
+                                    value="<?php echo escapeHtml($choice['path']); ?>">
+                                <img src="<?php echo escapeHtml($choice['path']); ?>"
+                                    alt="<?php echo escapeHtml($choice['label']); ?>"
+                                    loading="lazy">
+                                <span><?php echo escapeHtml($choice['label']); ?></span>
+                            </label>
+                        <?php } ?>
+                    </div>
+                </section>
+            </div>
+            <div class="dialog-footer add-product-footer">
+                <button class="button button-secondary" type="button" data-dialog-close>Cancel</button>
+                <button class="button button-success" type="submit">
+                    <span aria-hidden="true">＋</span>
+                    Add product
+                </button>
+            </div>
+        </form>
     </div>
 </dialog>
 
@@ -440,9 +492,13 @@ include __DIR__ . '/../layout/topbar.php';
                                 value="<?php echo escapeHtml($row['price']); ?>" required>
                         </div>
                         <div class="form-group">
-                            <label for="editProductQuantity-<?php echo (int) $row['id']; ?>">Quantity</label>
+                            <label for="editProductQuantity-<?php echo (int) $row['id']; ?>">
+                                <?php echo in_array(strtolower($row['category']), ['meat', 'seafood', 'vegetables', 'fruits'], true) ? 'Stock in kilograms' : 'Quantity'; ?>
+                            </label>
                             <input class="form-input" type="number" id="editProductQuantity-<?php echo (int) $row['id']; ?>"
-                                name="quantity" min="0" step="1" value="<?php echo (int) $row['quantity']; ?>" required>
+                                name="quantity" min="0"
+                                step="<?php echo in_array(strtolower($row['category']), ['meat', 'seafood', 'vegetables', 'fruits'], true) ? '0.25' : '1'; ?>"
+                                value="<?php echo escapeHtml(number_format((float) $row['quantity'], in_array(strtolower($row['category']), ['meat', 'seafood', 'vegetables', 'fruits'], true) ? 2 : 0, '.', '')); ?>" required>
                         </div>
                         <div class="form-group">
                             <label for="editProductImage-<?php echo (int) $row['id']; ?>">Upload the actual product image</label>
