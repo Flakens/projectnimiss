@@ -605,7 +605,11 @@ document.addEventListener('DOMContentLoaded', function () {
         var menu = document.createElement('div');
         menu.className = 'payment-status-menu';
         menu.setAttribute('role', 'listbox');
-        menu.setAttribute('aria-label', 'Payment status');
+        // The role picker sits inside a scrolling table, so its menu floats
+        // above the page (position: fixed) instead of being clipped by the table.
+        var floating = wrapper.classList.contains('role-select-wrap');
+        var selectName = select.getAttribute('aria-label');
+        menu.setAttribute('aria-label', selectName || 'Payment status');
 
         var chevron = document.createElement('span');
         chevron.className = 'payment-status-chevron';
@@ -624,6 +628,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var labelElement = document.createElement('span');
             labelElement.textContent = label;
             trigger.replaceChildren(dot, labelElement);
+            if (selectName) trigger.setAttribute('aria-label', selectName + ': ' + label);
 
             menu.querySelectorAll('.payment-status-option').forEach(function (optionButton) {
                 var selected = optionButton.dataset.value === select.value;
@@ -645,9 +650,32 @@ document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('.payment-status-trigger[aria-expanded="true"]').forEach(function (openTrigger) {
                 if (openTrigger !== trigger) openTrigger.setAttribute('aria-expanded', 'false');
             });
+            if (floating) placeFloatingMenu();
             menu.classList.add('is-open');
             trigger.setAttribute('aria-expanded', 'true');
         };
+
+        // Open below the button, or above it when there is no room below.
+        function placeFloatingMenu() {
+            var box = trigger.getBoundingClientRect();
+            var menuHeight = menu.offsetHeight;
+            var below = window.innerHeight - box.bottom;
+            var top = below < menuHeight + 12 && box.top > menuHeight + 12
+                ? box.top - menuHeight - 7
+                : box.bottom + 7;
+            var left = Math.min(box.left, window.innerWidth - menu.offsetWidth - 8);
+            menu.style.top = top + 'px';
+            menu.style.left = Math.max(8, left) + 'px';
+        }
+
+        if (floating) {
+            // Keep the floating menu attached to its button while the page or table scrolls.
+            var followTrigger = function () {
+                if (menu.classList.contains('is-open')) placeFloatingMenu();
+            };
+            window.addEventListener('scroll', followTrigger, true);
+            window.addEventListener('resize', followTrigger);
+        }
 
         Array.prototype.forEach.call(select.options, function (option) {
             var optionButton = document.createElement('button');

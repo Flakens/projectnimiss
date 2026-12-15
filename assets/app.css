@@ -1138,7 +1138,6 @@ h1, h2, h3 { letter-spacing: -.015em; }
     align-items: center;
     width: fit-content;
     min-height: 40px;
-    overflow: hidden;
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -1632,6 +1631,24 @@ h1, h2, h3 { letter-spacing: -.015em; }
 .payment-status-option:not(.is-selected) .payment-status-check {
     visibility: hidden;
 }
+
+/* Account role picker (admin users table): same styled menu as payment status,
+   coloured like the role badges, floating above the table so it is never clipped. */
+.role-select-wrap { width: 136px; flex: 0 0 auto; }
+.role-select-wrap .payment-status-trigger { min-height: 40px; padding-block: 6px; }
+.role-select-wrap .payment-status-chevron { top: 15px; }
+.role-select-wrap .payment-status-trigger[aria-expanded="true"] + .payment-status-chevron { top: 19px; }
+.role-select-wrap .payment-status-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 200;
+    width: 190px;
+}
+.role-select-wrap [data-status="customer"] .payment-status-dot { background: #aeb8ae; box-shadow: 0 0 0 4px rgba(174,184,174,.1); }
+.role-select-wrap [data-status="seller"] .payment-status-dot { background: #d8b76a; box-shadow: 0 0 0 4px rgba(216,183,106,.1); }
+.role-select-wrap [data-status="admin"] .payment-status-dot { background: #78ad67; box-shadow: 0 0 0 4px rgba(120,173,103,.11); }
+.role-select-wrap .payment-status-option .payment-status-dot { box-shadow: none; }
 .order-history-tabs {
     margin-bottom: 14px;
     padding: 5px;
@@ -1815,12 +1832,21 @@ h1, h2, h3 { letter-spacing: -.015em; }
 }
 .order-status-step.is-complete,
 .order-status-step.is-current { color: #dfead9; }
+/* Each step has its own colour; a reached step fills its circle and the line
+   leading into it, which fades from the previous step colour into its own. */
+.order-status-step:nth-child(1) { --step-color: #6fb7a8; }
+.order-status-step:nth-child(2) { --step-color: #d8b76a; --step-prev: #6fb7a8; }
+.order-status-step:nth-child(3) { --step-color: #78a6c9; --step-prev: #d8b76a; }
+.order-status-step:nth-child(4) { --step-color: #78ad67; --step-prev: #78a6c9; }
 .order-status-step.is-complete > span,
 .order-status-step.is-current > span {
-    border-color: #91b77d;
-    background: #91b77d;
+    border-color: var(--step-color);
+    background: var(--step-color);
 }
-.order-status-step.is-complete::before { background: #91b77d; }
+.order-status-step.is-complete::before,
+.order-status-step.is-current::before {
+    background: linear-gradient(90deg, var(--step-prev), var(--step-color));
+}
 .order-status-step-time {
     margin-top: -3px;
     color: #9da69e;
@@ -1828,7 +1854,7 @@ h1, h2, h3 { letter-spacing: -.015em; }
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
-.order-status-step.is-current .order-status-step-time { color: #b1d199; }
+.order-status-step.is-current .order-status-step-time { color: var(--step-color); }
 .order-cancelled-note {
     margin: 0;
     padding: 12px 16px;
@@ -1838,7 +1864,7 @@ h1, h2, h3 { letter-spacing: -.015em; }
     font-size: 13px;
 }
 .order-status-step.is-current > span {
-    box-shadow: 0 0 0 4px rgba(145,183,125,.14);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--step-color) 22%, transparent);
 }
 .order-history-body {
     display: grid;

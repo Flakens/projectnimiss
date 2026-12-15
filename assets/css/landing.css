@@ -285,7 +285,6 @@
 }
 
 @media (min-width: 640px) { .landing-category-grid { --landing-cols: 3; } }
-@media (min-width: 960px) { .landing-category-grid { --landing-cols: 4; } }
 
 .landing-category-tile {
     position: relative;

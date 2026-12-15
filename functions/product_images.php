@@ -11,7 +11,6 @@ function productImageChoices(): array
         ['label' => 'Carrots', 'path' => '../assets/img/product-gallery/carrots.jpg'],
         ['label' => 'Apples', 'path' => '../assets/img/product-gallery/apples.jpg'],
         ['label' => 'Rice', 'path' => '../assets/img/product-gallery/rice.jpg'],
-        ['label' => 'Adobo', 'path' => '../assets/img/product-gallery/adobo.jpg'],
         ['label' => 'Eggs', 'path' => '../assets/img/product-gallery/eggs.jpg'],
         ['label' => 'Bread', 'path' => '../assets/img/product-gallery/bread.jpg'],
         ['label' => 'Chicken breast', 'path' => '../assets/img/product-gallery/chicken-breast.jpg'],
@@ -25,6 +24,11 @@ function productImageChoices(): array
         ['label' => 'Fresh milk', 'path' => '../assets/img/product-gallery/milk-bottle.jpg'],
         ['label' => 'Cheddar cheese', 'path' => '../assets/img/product-gallery/cheddar-cheese.jpg'],
         ['label' => 'Pandesal', 'path' => '../assets/img/product-gallery/pandesal.jpg'],
+        ['label' => 'Fruit mix', 'path' => '../assets/img/product-gallery/fruit-mix.jpg'],
+        ['label' => 'Fruit cups', 'path' => '../assets/img/product-gallery/fruit-cups.jpg'],
+        ['label' => 'Juice glasses', 'path' => '../assets/img/product-gallery/juice-glasses.jpg'],
+        ['label' => 'Orange juice', 'path' => '../assets/img/product-gallery/orange-juice.jpg'],
+        ['label' => 'Four Seasons juice', 'path' => '../assets/img/product-gallery/four-seasons-juice.jpg'],
     ];
 }
 

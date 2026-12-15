@@ -28,7 +28,8 @@ $welcomeCategoryPhotos = [
     'Dairy & Eggs' => 'eggs.jpg',
     'Fruits' => 'mangoes.jpg',
     'Meat' => 'beef-steak.jpg',
-    'Prepared Food' => 'adobo.jpg',
+    'Fruit mix' => 'fruit-mix.jpg',
+    'Juice' => 'orange-juice.jpg',
     'Seafood' => 'shrimp.jpg',
     'Vegetables' => 'leafy-greens.jpg',
 ];

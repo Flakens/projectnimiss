@@ -10,7 +10,7 @@ $pageTitle = $pageTitle ?? 'The Local Foods';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo escapeHtml($pageTitle); ?></title>
 
-    <link rel="stylesheet" href="../assets/app.css?v=44">
+    <link rel="stylesheet" href="../assets/app.css?v=46">
     <?php
     // Optional page-specific stylesheets from assets/css/, e.g. $pageStyles = ['landing.css'];
     // Each is versioned by its last-modified time so browsers never show a stale copy.

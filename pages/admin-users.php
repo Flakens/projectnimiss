@@ -168,17 +168,19 @@ include __DIR__ . '/../layout/topbar.php';
                                             <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
                                             <input type="hidden" name="user_id" value="<?php echo $accountId; ?>">
                                             <input type="hidden" name="action" value="role">
-                                            <select
-                                                class="form-input"
-                                                name="role"
-                                                data-role-original="<?php echo escapeHtml($registeredUser['role']); ?>"
-                                                aria-label="Role for <?php echo escapeHtml($registeredUser['username']); ?>">
-                                                <?php foreach (['customer', 'seller', 'admin'] as $role) { ?>
-                                                    <option value="<?php echo $role; ?>" <?php echo $role === $registeredUser['role'] ? 'selected' : ''; ?>>
-                                                        <?php echo $role === 'customer' ? 'Buyer' : ucfirst($role); ?>
-                                                    </option>
-                                                <?php } ?>
-                                            </select>
+                                            <div class="payment-status-select-wrap role-select-wrap">
+                                                <select
+                                                    class="form-input payment-status-select role-select"
+                                                    name="role"
+                                                    data-role-original="<?php echo escapeHtml($registeredUser['role']); ?>"
+                                                    aria-label="Role for <?php echo escapeHtml($registeredUser['username']); ?>">
+                                                    <?php foreach (['customer', 'seller', 'admin'] as $role) { ?>
+                                                        <option value="<?php echo $role; ?>" <?php echo $role === $registeredUser['role'] ? 'selected' : ''; ?>>
+                                                            <?php echo $role === 'customer' ? 'Buyer' : ucfirst($role); ?>
+                                                        </option>
+                                                    <?php } ?>
+                                                </select>
+                                            </div>
                                             <button class="admin-role-submit" type="submit" data-role-submit disabled>
                                                 <span>Apply</span>
                                                 <span aria-hidden="true">&rarr;</span>

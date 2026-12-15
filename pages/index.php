@@ -18,7 +18,8 @@ $landingCategoryPhotos = [
     'dairy & eggs' => '../assets/img/product-gallery/eggs.jpg',
     'fruits' => '../assets/img/product-gallery/mangoes.jpg',
     'meat' => '../assets/img/product-gallery/beef-steak.jpg',
-    'prepared food' => '../assets/img/product-gallery/adobo.jpg',
+    'fruit mix' => '../assets/img/product-gallery/fruit-mix.jpg',
+    'juice' => '../assets/img/product-gallery/orange-juice.jpg',
     'seafood' => '../assets/img/product-gallery/shrimp.jpg',
     'vegetables' => '../assets/img/product-gallery/tomatoes.jpg',
 ];

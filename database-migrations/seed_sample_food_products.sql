@@ -48,13 +48,6 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO products (seller_id, product, category, price, quantity, image_path)
-SELECT NULL, 'Steamed White Rice', 'Prepared Food', 58.00, 50, '../assets/img/product-gallery/rice.jpg'
-FROM DUAL
-WHERE NOT EXISTS (
-    SELECT 1 FROM products WHERE seller_id IS NULL AND product = 'Steamed White Rice' AND category = 'Prepared Food'
-);
-
-INSERT INTO products (seller_id, product, category, price, quantity, image_path)
 SELECT NULL, 'Farm Eggs', 'Dairy & Eggs', 9.00, 60, '../assets/img/product-gallery/eggs.jpg'
 FROM DUAL
 WHERE NOT EXISTS (
@@ -180,7 +173,9 @@ WHERE seller_id IS NULL
       OR (product = 'Pandesal' AND category = 'Bakery')
   );
 
+-- Cooked food is not sold (it can spoil during delivery).
 DELETE FROM products
-WHERE seller_id IS NULL
-  AND product = 'Pancit'
-  AND category = 'Prepared Food';
+WHERE category = 'Prepared Food';
+
+DELETE FROM product_categories
+WHERE name = 'Prepared Food';
