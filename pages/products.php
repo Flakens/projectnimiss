@@ -153,7 +153,7 @@ include __DIR__ . '/../layout/topbar.php';
 <?php } ?>
 
 <main class="page-container">
-    <a class="button button-outline mb-3" href="shop.php">&larr; Back to shop</a>
+    <a class="button button-outline mb-3" href="shop.php"><span class="button-arrow button-arrow-back" aria-hidden="true">&larr;</span> Back to shop</a>
 
     <div class="page-heading">
         <div>
@@ -262,7 +262,7 @@ include __DIR__ . '/../layout/topbar.php';
                     <?php foreach ($productRows as $row) { ?>
                         <tr>
                             <td><?php echo escapeHtml($row['product']); ?></td>
-                            <td><img class="product-thumbnail" src="<?php echo escapeHtml($row['image_path'] ?: '../assets/img/produce-background.jpg'); ?>" alt="<?php echo escapeHtml($row['product']); ?>"></td>
+                            <td><img class="product-thumbnail" src="<?php echo escapeHtml(productImageUrl($row['image_path'])); ?>" alt="<?php echo escapeHtml($row['product']); ?>"></td>
                             <td><?php echo escapeHtml($row['category']); ?></td>
                             <td>₱<?php echo number_format((float) $row['price'], 2); ?></td>
                             <td>
@@ -437,7 +437,7 @@ include __DIR__ . '/../layout/topbar.php';
                             <label class="sample-image-option">
                                 <input type="radio" name="sample_image"
                                     value="<?php echo escapeHtml($choice['path']); ?>">
-                                <img src="<?php echo escapeHtml($choice['path']); ?>"
+                                <img src="<?php echo escapeHtml(productImageUrl($choice['path'])); ?>"
                                     alt="<?php echo escapeHtml($choice['label']); ?>"
                                     loading="lazy">
                                 <span><?php echo escapeHtml($choice['label']); ?></span>
@@ -519,7 +519,7 @@ include __DIR__ . '/../layout/topbar.php';
                                 data-upload-preview="editProductUploadPreview-<?php echo (int) $row['id']; ?>">
                             <?php if ($row['image_path']) { ?>
                                 <img class="product-upload-preview" id="editProductUploadPreview-<?php echo (int) $row['id']; ?>"
-                                    src="<?php echo escapeHtml($row['image_path']); ?>"
+                                    src="<?php echo escapeHtml(productImageUrl($row['image_path'])); ?>"
                                     alt="<?php echo escapeHtml($row['product']); ?>">
                             <?php } else { ?>
                                 <img class="product-upload-preview" id="editProductUploadPreview-<?php echo (int) $row['id']; ?>"
@@ -538,7 +538,7 @@ include __DIR__ . '/../layout/topbar.php';
                                     <label class="sample-image-option">
                                         <input type="radio" name="sample_image"
                                             value="<?php echo escapeHtml($choice['path']); ?>">
-                                        <img src="<?php echo escapeHtml($choice['path']); ?>"
+                                        <img src="<?php echo escapeHtml(productImageUrl($choice['path'])); ?>"
                                             alt="<?php echo escapeHtml($choice['label']); ?>"
                                             loading="lazy">
                                         <span><?php echo escapeHtml($choice['label']); ?></span>

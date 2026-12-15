@@ -17,8 +17,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = is_string($_POST['username'] ?? null) ? $_POST['username'] : '';
     $email = is_string($_POST['email'] ?? null) ? $_POST['email'] : '';
     $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $confirmPassword = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 
-    $error = $user->register($username, $email, $password);
+    if ($password !== $confirmPassword) {
+        $error = 'Password confirmation does not match.';
+    } else {
+        $error = $user->register($username, $email, $password);
+    }
 
     if ($error === null) {
         $loginUrl = 'login.php?registered=1';
@@ -61,8 +66,13 @@ include __DIR__ . '/../layout/topbar.php';
                             <div class="form-group">
                                 <label for="password">Password</label>
                                 <input class="form-input" type="password" id="password" name="password"
-                                    autocomplete="new-password" required>
-                                <div class="form-text">Password is required.</div>
+                                    minlength="8" autocomplete="new-password" required>
+                                <div class="form-text">Password must be at least 8 characters.</div>
+                            </div>
+                            <div class="form-group">
+                                <label for="confirmPassword">Confirm password</label>
+                                <input class="form-input" type="password" id="confirmPassword" name="confirm_password"
+                                    minlength="8" autocomplete="new-password" required>
                             </div>
                             <button class="button button-success" type="submit">Create account</button>
                         </form>

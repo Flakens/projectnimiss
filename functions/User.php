@@ -25,8 +25,8 @@ class User
             return 'Please enter a valid email address.';
         }
 
-        if ($password === '') {
-            return 'Password cannot be empty.';
+        if (strlen($password) < 8) {
+            return 'Password must be at least 8 characters.';
         }
 
         $passwordHash = password_hash($password, PASSWORD_ARGON2ID);
@@ -217,7 +217,7 @@ class User
     public function fetchProfile(int $userId): ?array
     {
         $stmt = $this->connection->prepare(
-            'SELECT id, username, email, role FROM users WHERE id = ?'
+            'SELECT id, username, full_name, email, phone, delivery_address, role FROM users WHERE id = ?'
         );
         $stmt->bind_param('i', $userId);
         $stmt->execute();
@@ -227,22 +227,51 @@ class User
         return $profile ?: null;
     }
 
-    public function updateProfile(int $userId, string $username, string $email): ?string
+    public function updateProfile(
+        int $userId,
+        string $username,
+        string $email,
+        string $fullName = '',
+        string $phone = '',
+        string $deliveryAddress = ''
+    ): ?string
     {
         $username = trim($username);
         $email = trim($email);
+        $fullName = trim($fullName);
+        $phone = trim($phone);
+        $deliveryAddress = trim($deliveryAddress);
         if ($username === '' || strlen($username) > 50) {
             return 'Username must be between 1 and 50 characters.';
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
             return 'Please enter a valid email address.';
         }
+        if (strlen($fullName) > 150) {
+            return 'Full name must be no longer than 150 characters.';
+        }
+        if (strlen($phone) > 30) {
+            return 'Phone number must be no longer than 30 characters.';
+        }
+        if (strlen($deliveryAddress) > 2000) {
+            return 'Delivery address must be no longer than 2,000 characters.';
+        }
 
         try {
             $stmt = $this->connection->prepare(
-                'UPDATE users SET username = ?, email = ? WHERE id = ?'
+                'UPDATE users
+                 SET username = ?, email = ?, full_name = ?, phone = ?, delivery_address = ?
+                 WHERE id = ?'
             );
-            $stmt->bind_param('ssi', $username, $email, $userId);
+            $stmt->bind_param(
+                'sssssi',
+                $username,
+                $email,
+                $fullName,
+                $phone,
+                $deliveryAddress,
+                $userId
+            );
             $stmt->execute();
             $stmt->close();
         } catch (mysqli_sql_exception $exception) {

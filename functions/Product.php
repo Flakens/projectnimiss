@@ -209,7 +209,7 @@ class Product
                 'INSERT INTO products (product, category, price, quantity, image_path, seller_id)
                  VALUES (?, ?, ?, ?, ?, ?)'
             );
-            $stmt->bind_param('sssisi', $product, $category, $price, $quantity, $imagePath, $sellerId);
+            $stmt->bind_param('sssssi', $product, $category, $price, $quantity, $imagePath, $sellerId);
             $stmt->execute();
             $stmt->close();
         } catch (mysqli_sql_exception $exception) {
@@ -265,7 +265,7 @@ class Product
             );
             $adminFlag = $isAdmin ? 1 : 0;
             $stmt->bind_param(
-                'sssisiii',
+                'ssssiiii',
                 $product,
                 $category,
                 $price,
@@ -387,9 +387,9 @@ class Product
             return 'Enter a price with up to 8 whole digits and 2 decimal places.';
         }
 
-        $quantityValue = filter_var($quantity, FILTER_VALIDATE_INT);
-        if ($quantityValue === false || $quantityValue < 0) {
-            return 'Quantity must be a whole number that is zero or greater.';
+        $quantityValue = normalizeSaleQuantity($quantity, $category);
+        if (is_string($quantityValue) && !preg_match('/^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,3})?$/', $quantityValue)) {
+            return $quantityValue;
         }
 
         return [$product, $category, $price, $quantityValue];

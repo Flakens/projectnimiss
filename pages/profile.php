@@ -18,10 +18,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'profile') {
         $username = is_string($_POST['username'] ?? null) ? $_POST['username'] : '';
         $email = is_string($_POST['email'] ?? null) ? $_POST['email'] : '';
-        $error = $users->updateProfile($userId, $username, $email);
+        $fullName = is_string($_POST['full_name'] ?? null) ? $_POST['full_name'] : '';
+        $phone = is_string($_POST['phone'] ?? null) ? $_POST['phone'] : '';
+        $deliveryAddress = is_string($_POST['delivery_address'] ?? null) ? $_POST['delivery_address'] : '';
+        $error = $users->updateProfile($userId, $username, $email, $fullName, $phone, $deliveryAddress);
         if ($error === null) {
             $success = 'Profile updated.';
             $profile = $users->fetchProfile($userId);
+            $returnTo = is_string($_POST['return_to'] ?? null) ? $_POST['return_to'] : '';
+            if ($returnTo === 'cart.php') {
+                header('Location: cart.php');
+                exit();
+            }
         }
     } elseif ($action === 'password') {
         $currentPassword = is_string($_POST['current_password'] ?? null) ? $_POST['current_password'] : '';
@@ -42,7 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $profile = $profile ?: [
     'username' => currentUsername() ?: '',
+    'full_name' => '',
     'email' => '',
+    'phone' => '',
+    'delivery_address' => '',
     'role' => currentUserRole() ?: 'customer',
 ];
 $pageTitle = 'My account | The Local Foods';
@@ -74,6 +85,9 @@ include __DIR__ . '/../layout/topbar.php';
                 <form method="post" action="profile.php">
                     <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(csrfToken()); ?>">
                     <input type="hidden" name="action" value="profile">
+                    <?php if (($_GET['return_to'] ?? '') === 'cart.php') { ?>
+                        <input type="hidden" name="return_to" value="cart.php">
+                    <?php } ?>
                     <div class="form-group">
                         <label for="profileUsername">Username</label>
                         <input class="form-input" id="profileUsername" name="username" maxlength="50"
@@ -83,6 +97,21 @@ include __DIR__ . '/../layout/topbar.php';
                         <label for="profileEmail">Email</label>
                         <input class="form-input" id="profileEmail" name="email" type="email" maxlength="254"
                             value="<?php echo escapeHtml($profile['email']); ?>" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="profileFullName">Full name</label>
+                        <input class="form-input" id="profileFullName" name="full_name" maxlength="150"
+                            autocomplete="name" value="<?php echo escapeHtml($profile['full_name'] ?? ''); ?>" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="profilePhone">Phone number</label>
+                        <input class="form-input" id="profilePhone" name="phone" maxlength="30"
+                            autocomplete="tel" value="<?php echo escapeHtml($profile['phone'] ?? ''); ?>" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="profileAddress">Delivery address</label>
+                        <textarea class="form-input" id="profileAddress" name="delivery_address" rows="3"
+                            maxlength="2000" autocomplete="street-address" required><?php echo escapeHtml($profile['delivery_address'] ?? ''); ?></textarea>
                     </div>
                     <button class="button button-success" type="submit">Save profile</button>
                 </form>

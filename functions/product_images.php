@@ -11,6 +11,7 @@ function productImageChoices(): array
         ['label' => 'Carrots', 'path' => '../assets/img/product-gallery/carrots.jpg'],
         ['label' => 'Apples', 'path' => '../assets/img/product-gallery/apples.jpg'],
         ['label' => 'Rice', 'path' => '../assets/img/product-gallery/rice.jpg'],
+        ['label' => 'Adobo', 'path' => '../assets/img/product-gallery/adobo.jpg'],
         ['label' => 'Eggs', 'path' => '../assets/img/product-gallery/eggs.jpg'],
         ['label' => 'Bread', 'path' => '../assets/img/product-gallery/bread.jpg'],
         ['label' => 'Chicken breast', 'path' => '../assets/img/product-gallery/chicken-breast.jpg'],

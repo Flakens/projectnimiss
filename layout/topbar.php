@@ -4,6 +4,7 @@ require_once __DIR__ . '/../functions/auth.php';
 require_once __DIR__ . '/../functions/cart.php';
 require_once __DIR__ . '/../functions/SellerNotification.php';
 require_once __DIR__ . '/../functions/PurchaseNotification.php';
+require_once __DIR__ . '/../functions/Order.php';
 $loggedIn = isLoggedIn();
 $cartCount = cartItemCount();
 $userRole = $loggedIn ? currentUserRole() : null;
@@ -81,7 +82,7 @@ if ($loggedIn) {
                                         <strong>
                                             <?php echo $sellerNotification['notification_type'] === 'sold_out'
                                                 ? 'Sold out: '
-                                                : (int) $sellerNotification['quantity'] . ' x '; ?>
+                                                : rtrim(rtrim(number_format((float) $sellerNotification['quantity'], 3, '.', ''), '0'), '.') . ' sold: '; ?>
                                             <?php echo escapeHtml($sellerNotification['product_name']); ?>
                                         </strong>
                                         <small><?php echo escapeHtml($sellerNotification['created_at']); ?></small>
@@ -104,17 +105,9 @@ if ($loggedIn) {
                                 <a href="orders.php?panel=purchases">View orders</a>
                             </div>
                             <div class="notification-dropdown-list">
-                                <?php foreach (array_slice($purchaseNotifications, 0, 5) as $purchaseNotification) {
-                                    $purchaseLabels = [
-                                        'confirmed' => 'Confirmed',
-                                        'preparing' => 'Preparing',
-                                        'out_for_delivery' => 'Out for delivery',
-                                        'delivered' => 'Delivered',
-                                        'cancelled' => 'Cancelled',
-                                    ];
-                                    ?>
+                                <?php foreach (array_slice($purchaseNotifications, 0, 5) as $purchaseNotification) { ?>
                                     <a class="notification-dropdown-item" href="orders.php?panel=purchases">
-                                        <strong>Order #<?php echo (int) $purchaseNotification['order_id']; ?>: <?php echo escapeHtml($purchaseLabels[$purchaseNotification['order_status']] ?? ucfirst($purchaseNotification['order_status'])); ?></strong>
+                                        <strong>Order #<?php echo (int) $purchaseNotification['order_id']; ?>: <?php echo escapeHtml(Order::statusLabel((string) $purchaseNotification['order_status'])); ?></strong>
                                         <small><?php echo escapeHtml($purchaseNotification['created_at']); ?></small>
                                     </a>
                                 <?php } ?>
@@ -122,8 +115,14 @@ if ($loggedIn) {
                         </div>
                     </div>
                 <?php } ?>
-                <a class="button button-cart" href="cart.php" aria-label="Shopping cart, <?php echo $cartCount; ?> items">
-                    Cart <span class="cart-count"><?php echo $cartCount; ?></span>
+                <a class="button button-cart<?php echo $cartCount > 0 ? ' has-items' : ''; ?>" href="cart.php" aria-label="Shopping cart, <?php echo $cartCount; ?> items">
+                    <svg class="button-cart-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                        <path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="9.5" cy="19.5" r="1.4" fill="currentColor"/>
+                        <circle cx="17" cy="19.5" r="1.4" fill="currentColor"/>
+                    </svg>
+                    <span class="button-cart-label">Cart</span>
+                    <span class="cart-count" aria-hidden="true"><?php echo $cartCount > 99 ? '99+' : $cartCount; ?></span>
                 </a>
             <?php } ?>
             <?php if ($loggedIn) { ?>

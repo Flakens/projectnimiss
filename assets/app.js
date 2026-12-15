@@ -1,4 +1,65 @@
 document.addEventListener('DOMContentLoaded', function () {
+    // Once a styled dropdown replaces a native <select>, take the select out of
+    // reach (no Tab stop, no clicks, hidden from screen readers) so the
+    // browser's own list can never open, and point the field's <label> at the
+    // styled button so clicking the label opens the styled menu instead.
+    var retireNativeSelect = function (select, trigger, wrapper) {
+        if (select.id) {
+            var fieldLabel = document.querySelector('label[for="' + select.id + '"]');
+            trigger.id = select.id + 'Trigger';
+            if (fieldLabel) fieldLabel.htmlFor = trigger.id;
+        }
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+        select.addEventListener('mousedown', function (event) { event.preventDefault(); });
+        // Form validation ("please select an item") focuses the select: send it to the button.
+        select.addEventListener('focus', function () { trigger.focus(); });
+        wrapper.classList.add('is-enhanced');
+    };
+
+    // Button loading state. Once a form is really on its way (not stopped by
+    // a confirmation dialog or validation), its button shows a spinner and a
+    // second click cannot send the same POST twice.
+    var markFormSubmitting = function (form, submitter) {
+        form.dataset.submitting = 'true';
+        var button = submitter && submitter.classList && submitter.classList.contains('button')
+            ? submitter
+            : form.querySelector('button.button[type="submit"], button.button:not([type])');
+        if (button) {
+            button.classList.add('is-loading');
+            button.setAttribute('aria-busy', 'true');
+        }
+    };
+    // Used after a confirmation dialog: form.submit() skips submit events.
+    var submitForm = function (form) {
+        markFormSubmitting(form, form.lastSubmitter);
+        form.submit();
+    };
+    document.addEventListener('submit', function (event) {
+        event.target.lastSubmitter = event.submitter || null;
+    }, true);
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (event.defaultPrevented) return;
+        if (form.dataset.submitting === 'true' && form.method.toLowerCase() === 'post') {
+            event.preventDefault();
+            return;
+        }
+        markFormSubmitting(form, event.submitter);
+    });
+    // Coming back with the browser's Back button restores the old page:
+    // clear any spinners so its buttons work again.
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) return;
+        document.querySelectorAll('form[data-submitting]').forEach(function (form) {
+            delete form.dataset.submitting;
+        });
+        document.querySelectorAll('.button.is-loading').forEach(function (button) {
+            button.classList.remove('is-loading');
+            button.removeAttribute('aria-busy');
+        });
+    });
+
     var orderTabs = document.querySelector('.order-history-tabs');
     var orderPanel = document.querySelector('[data-order-history-panel]');
 
@@ -146,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     danger: true,
                     confirmLabel: 'Cancel order'
                 }, function (confirmed) {
-                    if (confirmed) form.submit();
+                    if (confirmed) submitForm(form);
                 });
             });
         });
@@ -162,7 +223,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     icon: '₱',
                     confirmLabel: 'Update payment'
                 }, function (confirmed) {
-                    if (confirmed) form.submit();
+                    if (confirmed) submitForm(form);
                 });
             });
         });
@@ -505,6 +566,7 @@ document.addEventListener('DOMContentLoaded', function () {
         wrapper.appendChild(chevron);
         wrapper.appendChild(menu);
         updateTrigger();
+        retireNativeSelect(select, trigger, wrapper);
     });
 
     document.addEventListener('click', function (event) {
@@ -522,6 +584,167 @@ document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('.category-custom-menu.is-open').forEach(function (menu) {
                 menu.classList.remove('is-open');
                 var trigger = menu.parentElement.querySelector('.category-custom-trigger');
+                if (trigger) {
+                    trigger.setAttribute('aria-expanded', 'false');
+                    trigger.focus();
+                }
+            });
+        }
+    });
+
+    document.querySelectorAll('select.payment-status-select').forEach(function (select) {
+        var wrapper = select.closest('.payment-status-select-wrap');
+        if (!wrapper) return;
+
+        var trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'payment-status-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+
+        var menu = document.createElement('div');
+        menu.className = 'payment-status-menu';
+        menu.setAttribute('role', 'listbox');
+        menu.setAttribute('aria-label', 'Payment status');
+
+        var chevron = document.createElement('span');
+        chevron.className = 'payment-status-chevron';
+        chevron.setAttribute('aria-hidden', 'true');
+        var options = [];
+
+        var updateTrigger = function () {
+            var selectedOption = select.options[select.selectedIndex];
+            var label = selectedOption ? selectedOption.textContent.trim() : 'Pending';
+            var status = select.value || 'pending';
+            trigger.dataset.status = status;
+
+            var dot = document.createElement('span');
+            dot.className = 'payment-status-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            var labelElement = document.createElement('span');
+            labelElement.textContent = label;
+            trigger.replaceChildren(dot, labelElement);
+
+            menu.querySelectorAll('.payment-status-option').forEach(function (optionButton) {
+                var selected = optionButton.dataset.value === select.value;
+                optionButton.classList.toggle('is-selected', selected);
+                optionButton.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+        };
+
+        var closeMenu = function (returnFocus) {
+            menu.classList.remove('is-open');
+            trigger.setAttribute('aria-expanded', 'false');
+            if (returnFocus) trigger.focus();
+        };
+
+        var openMenu = function () {
+            document.querySelectorAll('.payment-status-menu.is-open').forEach(function (openMenu) {
+                if (openMenu !== menu) openMenu.classList.remove('is-open');
+            });
+            document.querySelectorAll('.payment-status-trigger[aria-expanded="true"]').forEach(function (openTrigger) {
+                if (openTrigger !== trigger) openTrigger.setAttribute('aria-expanded', 'false');
+            });
+            menu.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+        };
+
+        Array.prototype.forEach.call(select.options, function (option) {
+            var optionButton = document.createElement('button');
+            optionButton.type = 'button';
+            optionButton.className = 'payment-status-option';
+            optionButton.dataset.value = option.value;
+            optionButton.dataset.status = option.value;
+            optionButton.setAttribute('role', 'option');
+
+            var dot = document.createElement('span');
+            dot.className = 'payment-status-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            var label = document.createElement('span');
+            label.textContent = option.textContent.trim();
+            var check = document.createElement('span');
+            check.className = 'payment-status-check';
+            check.setAttribute('aria-hidden', 'true');
+            check.textContent = '✓';
+            optionButton.append(dot, label, check);
+
+            optionButton.addEventListener('click', function () {
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                updateTrigger();
+                closeMenu(true);
+            });
+            menu.appendChild(optionButton);
+            options.push(optionButton);
+        });
+
+        trigger.addEventListener('click', function () {
+            menu.classList.contains('is-open') ? closeMenu(false) : openMenu();
+        });
+        trigger.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openMenu();
+                var active = options.find(function (option) {
+                    return option.classList.contains('is-selected');
+                }) || options[0];
+                if (active) {
+                    active.classList.add('is-highlighted');
+                    active.focus();
+                }
+            }
+        });
+        menu.addEventListener('keydown', function (event) {
+            var activeIndex = options.findIndex(function (option) {
+                return option === document.activeElement;
+            });
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeMenu(true);
+            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                var direction = event.key === 'ArrowDown' ? 1 : -1;
+                var nextIndex = activeIndex + direction;
+                if (nextIndex < 0) nextIndex = options.length - 1;
+                if (nextIndex >= options.length) nextIndex = 0;
+                options.forEach(function (option) { option.classList.remove('is-highlighted'); });
+                if (options[nextIndex]) {
+                    options[nextIndex].classList.add('is-highlighted');
+                    options[nextIndex].focus();
+                } else if (options[0]) {
+                    options[0].focus();
+                }
+            } else if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                if (document.activeElement && document.activeElement.classList.contains('payment-status-option')) {
+                    document.activeElement.click();
+                }
+            }
+        });
+
+        select.addEventListener('change', updateTrigger);
+        wrapper.appendChild(trigger);
+        wrapper.appendChild(chevron);
+        wrapper.appendChild(menu);
+        updateTrigger();
+        retireNativeSelect(select, trigger, wrapper);
+    });
+
+    document.addEventListener('click', function (event) {
+        document.querySelectorAll('.payment-status-menu.is-open').forEach(function (menu) {
+            if (!menu.parentElement.contains(event.target)) {
+                menu.classList.remove('is-open');
+                var trigger = menu.parentElement.querySelector('.payment-status-trigger');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            document.querySelectorAll('.payment-status-menu.is-open').forEach(function (menu) {
+                menu.classList.remove('is-open');
+                var trigger = menu.parentElement.querySelector('.payment-status-trigger');
                 if (trigger) {
                     trigger.setAttribute('aria-expanded', 'false');
                     trigger.focus();
@@ -705,7 +928,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 icon: 'Status',
                 confirmLabel: 'Update status'
             }, function (confirmed) {
-                if (confirmed) form.submit();
+                if (confirmed) submitForm(form);
             });
         });
     });
@@ -768,7 +991,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 icon: 'Role',
                 confirmLabel: 'Change role'
             }, function (confirmed) {
-                if (confirmed) form.submit();
+                if (confirmed) submitForm(form);
             });
         });
         updateRoleAction();
@@ -803,7 +1026,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 icon: '✓',
                 confirmLabel: 'Place order'
             }, function (confirmed) {
-                if (confirmed) checkoutForm.submit();
+                if (confirmed) submitForm(checkoutForm);
             });
         });
     }
@@ -819,7 +1042,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 danger: true,
                 confirmLabel: 'Delete account'
             }, function (confirmed) {
-                if (confirmed) form.submit();
+                if (confirmed) submitForm(form);
             });
         });
     });
@@ -866,7 +1089,10 @@ document.addEventListener('DOMContentLoaded', function () {
         addProductModal.querySelectorAll('input[name="sample_image"]').forEach(function (sampleInput) {
             sampleInput.addEventListener('change', function () {
                 if (!sampleInput.checked || !addPreview) return;
-                addPreview.src = sampleInput.value;
+                // Show the thumbnail's own address: it carries the ?v= version,
+                // so the preview can never be an old cached copy of the image.
+                var thumbnail = sampleInput.parentElement.querySelector('img');
+                addPreview.src = thumbnail ? thumbnail.src : sampleInput.value;
                 addPreview.hidden = false;
                 if (addEmpty) addEmpty.hidden = true;
                 if (addReplace) addReplace.hidden = false;

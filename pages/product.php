@@ -18,7 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken();
     $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
     $postedId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
-    $requestedQuantity = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT);
+    $requestedQuantity = is_string($_POST['quantity'] ?? null) && is_numeric($_POST['quantity'])
+        ? (float) $_POST['quantity']
+        : 0.0;
 
     if ($action === 'review') {
         if (!$loggedIn) {
@@ -56,16 +58,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ) {
         $notice = 'That product could not be found.';
         $noticeType = 'danger';
-    } elseif ($requestedQuantity === false || $requestedQuantity < 1) {
-        $notice = 'Choose a quantity of at least one.';
+    } elseif ($requestedQuantity <= 0) {
+        $notice = 'Choose a valid quantity.';
         $noticeType = 'danger';
     } else {
         $product = $products->fetchById((int) $productId);
-        if ($product === null || (int) $product['quantity'] < 1) {
+        $minimumQuantity = productSaleUnit((string) ($product['category'] ?? '')) === 'kg' ? 0.25 : 1.0;
+        if ($product === null || (float) $product['quantity'] < $minimumQuantity) {
             $notice = 'This product is currently out of stock.';
             $noticeType = 'danger';
-        } elseif ($requestedQuantity > (int) $product['quantity']) {
-            $notice = 'Only ' . (int) $product['quantity'] . ' left in stock. Choose a lower quantity.';
+        } elseif ($minimumQuantity === 0.25 && abs(($requestedQuantity * 4) - round($requestedQuantity * 4)) > 0.0001) {
+            $notice = 'Weight must be in 0.25 kg increments.';
+            $noticeType = 'danger';
+        } elseif ($requestedQuantity > (float) $product['quantity']) {
+            $notice = 'Only ' . rtrim(rtrim(number_format((float) $product['quantity'], 3, '.', ''), '0'), '.') . ($minimumQuantity === 0.25 ? ' kg' : '') . ' left in stock.';
             $noticeType = 'danger';
         } elseif ($action === 'buy') {
             $_SESSION['checkout_items'] = [(int) $productId => $requestedQuantity];
@@ -74,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         } else {
             $currentQuantity = $cart[(int) $productId] ?? 0;
-            $remainingStock = (int) $product['quantity'] - $currentQuantity;
+            $remainingStock = (float) $product['quantity'] - (float) $currentQuantity;
             if ($requestedQuantity > $remainingStock) {
                 $notice = 'Your cart already has all available stock of this product.';
                 if ($remainingStock > 0) {
@@ -112,7 +118,7 @@ include __DIR__ . '/../layout/topbar.php';
 ?>
 
 <main class="page-container product-detail-page">
-    <a class="button button-outline mb-3" href="shop.php">&larr; Back to shop</a>
+    <a class="button button-outline mb-3" href="shop.php"><span class="button-arrow button-arrow-back" aria-hidden="true">&larr;</span> Back to shop</a>
 
     <?php if ($notice !== null) { ?>
         <div class="notice notice-<?php echo escapeHtml($noticeType); ?>" role="status"><?php echo escapeHtml($notice); ?></div>
@@ -130,15 +136,21 @@ include __DIR__ . '/../layout/topbar.php';
         <section class="card product-detail-grid">
             <img
                 class="product-detail-image"
-                src="<?php echo escapeHtml($product['image_path'] ?: '../assets/img/produce-background.jpg'); ?>"
+                src="<?php echo escapeHtml(productImageUrl($product['image_path'])); ?>"
                 alt="<?php echo escapeHtml($product['product']); ?>">
             <div class="product-detail-content">
                 <p class="shop-category"><?php echo escapeHtml($product['category']); ?></p>
                 <h1><?php echo escapeHtml($product['product']); ?></h1>
                 <p class="shop-seller-name">Sold by <?php echo escapeHtml($product['shop_name']); ?></p>
-                <p class="shop-price">₱<?php echo number_format((float) $product['price'], 2); ?></p>
+                <p class="shop-price">
+                    ₱<?php echo number_format((float) $product['price'], 2); ?>
+                    <?php if (productSaleUnit((string) $product['category']) === 'kg') { ?> / kg<?php } ?>
+                </p>
                 <?php if ((int) $product['quantity'] > 0) { ?>
-                    <p class="stock-available"><?php echo (int) $product['quantity']; ?> left in stock</p>
+                    <p class="stock-available">
+                        <?php echo escapeHtml(formatSaleQuantity((float) $product['quantity'], (string) $product['category'])); ?>
+                        <?php echo productSaleUnit((string) $product['category']) === 'kg' ? 'left' : 'left in stock'; ?>
+                    </p>
                     <?php if ($loggedIn) { ?>
                         <div class="product-detail-actions">
                             <button
@@ -148,7 +160,8 @@ include __DIR__ . '/../layout/topbar.php';
                                 data-product-id="<?php echo (int) $product['id']; ?>"
                                 data-product-name="<?php echo escapeHtml($product['product']); ?>"
                                 data-product-price="<?php echo (float) $product['price']; ?>"
-                                data-product-image="<?php echo escapeHtml($product['image_path'] ?: '../assets/img/produce-background.jpg'); ?>"
+                                data-product-image="<?php echo escapeHtml(productImageUrl($product['image_path'])); ?>"
+                                data-sale-unit="<?php echo escapeHtml(productSaleUnit((string) $product['category'])); ?>"
                                 data-maximum-quantity="<?php echo (int) $product['quantity']; ?>">Add to cart</button>
                             <button
                                 class="button button-success"
@@ -157,7 +170,8 @@ include __DIR__ . '/../layout/topbar.php';
                                 data-product-id="<?php echo (int) $product['id']; ?>"
                                 data-product-name="<?php echo escapeHtml($product['product']); ?>"
                                 data-product-price="<?php echo (float) $product['price']; ?>"
-                                data-product-image="<?php echo escapeHtml($product['image_path'] ?: '../assets/img/produce-background.jpg'); ?>"
+                                data-product-image="<?php echo escapeHtml(productImageUrl($product['image_path'])); ?>"
+                                data-sale-unit="<?php echo escapeHtml(productSaleUnit((string) $product['category'])); ?>"
                                 data-maximum-quantity="<?php echo (int) $product['quantity']; ?>">Buy now</button>
                         </div>
                     <?php } else { ?>
@@ -230,7 +244,7 @@ include __DIR__ . '/../layout/topbar.php';
                                 aria-label="View <?php echo escapeHtml($relatedProduct['product']); ?>">
                                 <img
                                     class="shop-product-image"
-                                    src="<?php echo escapeHtml($relatedProduct['image_path'] ?: '../assets/img/produce-background.jpg'); ?>"
+                                    src="<?php echo escapeHtml(productImageUrl($relatedProduct['image_path'])); ?>"
                                     alt="<?php echo escapeHtml($relatedProduct['product']); ?>"
                                     loading="lazy">
                             </a>

@@ -13,8 +13,8 @@ function getCart(): array
     $validCart = [];
     foreach ($cart as $id => $quantity) {
         $productId = filter_var((string) $id, FILTER_VALIDATE_INT);
-        $productQuantity = filter_var($quantity, FILTER_VALIDATE_INT);
-        if ($productId !== false && $productId > 0 && $productQuantity !== false && $productQuantity > 0) {
+        $productQuantity = is_numeric($quantity) ? (float) $quantity : 0.0;
+        if ($productId !== false && $productId > 0 && $productQuantity > 0) {
             $validCart[$productId] = $productQuantity;
         }
     }

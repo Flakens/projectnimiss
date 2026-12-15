@@ -7,7 +7,10 @@ USE food;
 CREATE TABLE IF NOT EXISTS users (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL,
+    full_name VARCHAR(150) NOT NULL DEFAULT '',
     email VARCHAR(254) NOT NULL,
+    phone VARCHAR(30) NOT NULL DEFAULT '',
+    delivery_address VARCHAR(2000) NOT NULL DEFAULT '',
     password VARCHAR(255) NOT NULL,
     role ENUM('customer', 'seller', 'admin') NOT NULL DEFAULT 'customer',
     is_active TINYINT(1) NOT NULL DEFAULT 1,
@@ -29,7 +32,7 @@ CREATE TABLE IF NOT EXISTS products (
     product VARCHAR(150) NOT NULL,
     category VARCHAR(100) NOT NULL,
     price DECIMAL(10, 2) UNSIGNED NOT NULL,
-    quantity INT UNSIGNED NOT NULL,
+    quantity DECIMAL(10, 3) UNSIGNED NOT NULL DEFAULT 0,
     image_path VARCHAR(255) NULL,
     PRIMARY KEY (id),
     KEY index_products_seller_id (seller_id),
@@ -68,7 +71,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     product_id INT UNSIGNED NULL,
     product_name VARCHAR(150) NOT NULL,
     category VARCHAR(100) NOT NULL,
-    quantity INT UNSIGNED NOT NULL,
+    quantity DECIMAL(10, 3) UNSIGNED NOT NULL,
     unit_price DECIMAL(10, 2) UNSIGNED NOT NULL,
     PRIMARY KEY (id),
     KEY index_order_items_product (product_id),
@@ -107,7 +110,7 @@ CREATE TABLE IF NOT EXISTS seller_notifications (
     product_name VARCHAR(150) NOT NULL,
     notification_type ENUM('purchase', 'sold_out') NOT NULL DEFAULT 'purchase',
     order_id BIGINT UNSIGNED NULL,
-    quantity INT UNSIGNED NULL,
+    quantity DECIMAL(10, 3) UNSIGNED NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     read_at TIMESTAMP NULL DEFAULT NULL,
     PRIMARY KEY (id),
@@ -140,6 +143,22 @@ CREATE TABLE IF NOT EXISTS purchase_notifications (
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS order_status_history (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    order_id BIGINT UNSIGNED NOT NULL,
+    order_status ENUM('confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled') NOT NULL,
+    changed_by INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY index_order_status_history_order (order_id, created_at),
+    CONSTRAINT fk_order_status_history_order
+        FOREIGN KEY (order_id) REFERENCES orders (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_order_status_history_user
+        FOREIGN KEY (changed_by) REFERENCES users (id)
+        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS product_reviews (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     product_id INT UNSIGNED NOT NULL,
@@ -165,4 +184,5 @@ CREATE TABLE IF NOT EXISTS product_reviews (
 -- For expanded payment states, run database-migrations/update_order_payment_status.sql.
 -- For existing installations, also run database-migrations/add_product_reviews.sql.
 -- For existing installations, also run database-migrations/add_product_categories.sql.
+-- For order tracking times, run database-migrations/add_order_status_history.sql.
 -- Promote the initial administrator with database-migrations/promote_flakens_to_admin.sql.

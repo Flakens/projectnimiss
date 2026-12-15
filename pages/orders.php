@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($isSeller) {
             $error = $orders->updateStatusForSeller($userId, (int) $orderId, $orderStatus);
         } else {
-            $error = $orders->updateStatus((int) $orderId, $orderStatus);
+            $error = $orders->updateStatus((int) $orderId, $orderStatus, $userId);
         }
     }
 
@@ -56,21 +56,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
+$statusFilter = isset($_GET['status_filter']) && is_string($_GET['status_filter'])
+    && isset(Order::STATUS_LABELS[$_GET['status_filter']]) ? $_GET['status_filter'] : '';
+$paymentFilter = isset($_GET['payment_filter']) && is_string($_GET['payment_filter'])
+    && isset(Order::PAYMENT_METHOD_LABELS[$_GET['payment_filter']]) ? $_GET['payment_filter'] : '';
+$filters = ['search' => $search, 'status' => $statusFilter, 'payment_method' => $paymentFilter];
+
 if ($isAdmin) {
-    $orderRows = $orders->fetchAll();
+    $orderRows = $orders->fetchAll($filters);
     $pageHeading = 'All order history';
     $pageDescription = 'Review every order placed across the marketplace.';
 } elseif ($role === 'seller') {
-    $salesRows = $orders->fetchForSeller($userId);
-    $purchaseRows = $orders->fetchForBuyer($userId);
     $activePanel = ($_GET['panel'] ?? '') === 'purchases' ? 'purchases' : 'sales';
-    $orderRows = $activePanel === 'purchases' ? $purchaseRows : $salesRows;
+    $salesCount = $orders->countForSeller($userId);
+    $purchaseCount = $orders->countForBuyer($userId);
+    $orderRows = $activePanel === 'purchases'
+        ? $orders->fetchForBuyer($userId, $filters)
+        : $orders->fetchForSeller($userId, $filters);
     $pageHeading = $activePanel === 'purchases' ? 'My purchases' : 'Sales history';
     $pageDescription = $activePanel === 'purchases'
         ? 'View products you bought from the marketplace.'
         : 'Orders containing products from your store.';
 } else {
-    $orderRows = $orders->fetchForBuyer($userId);
+    $orderRows = $orders->fetchForBuyer($userId, $filters);
     $pageHeading = 'My orders';
     $pageDescription = 'View your purchase and delivery history.';
 }
@@ -85,53 +94,23 @@ if ($activePanel ?? null) {
     $purchaseNotifications->dismissAll($userId);
 }
 
-$search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
-$statusFilter = isset($_GET['status_filter']) && is_string($_GET['status_filter']) ? $_GET['status_filter'] : '';
-$paymentFilter = isset($_GET['payment_filter']) && is_string($_GET['payment_filter']) ? $_GET['payment_filter'] : '';
-
-if ($search !== '' || $statusFilter !== '' || $paymentFilter !== '') {
-    $orderRows = array_values(array_filter($orderRows, function (array $order) use ($search, $statusFilter, $paymentFilter): bool {
-        if ($statusFilter !== '' && $order['order_status'] !== $statusFilter) {
-            return false;
-        }
-        if ($paymentFilter !== '' && $order['payment_method'] !== $paymentFilter) {
-            return false;
-        }
-        if ($search !== '') {
-            $haystack = strtolower(
-                (string) $order['id'] . ' ' .
-                (string) $order['full_name'] . ' ' .
-                (string) $order['email'] . ' ' .
-                (string) $order['delivery_address']
-            );
-            if (strpos($haystack, strtolower($search)) === false) {
-                return false;
-            }
-        }
-        return true;
-    }));
-}
+// One query for the items of every order on the page.
+$itemsByOrder = $orders->fetchItemsForOrders(array_column($orderRows, 'id'));
+$statusTimes = $orders->fetchStatusTimes(array_column($orderRows, 'id'));
+// Times come from MySQL as wall-clock strings; only reformat them, never convert.
+$formatStepTime = static fn (string $time): string => date('M j, g:i A', strtotime($time));
+$hasFilters = $search !== '' || $statusFilter !== '' || $paymentFilter !== '';
 
 $pageTitle = 'Order history | The Local Foods';
 include __DIR__ . '/../layout/header.php';
 include __DIR__ . '/../layout/topbar.php';
 
-$statusLabels = [
-    'confirmed' => 'Confirmed',
-    'preparing' => 'Preparing',
-    'out_for_delivery' => 'Out for delivery',
-    'delivered' => 'Delivered',
-    'cancelled' => 'Cancelled',
-];
-$paymentLabels = [
-    'cod' => 'Cash on delivery',
-    'gcash' => 'GCash',
-    'card' => 'Card',
-];
+$statusLabels = Order::STATUS_LABELS;
+$paymentLabels = Order::PAYMENT_METHOD_LABELS;
 ?>
 
 <main class="page-container orders-page">
-    <a class="button button-outline mb-3" href="home.php">&larr; Back to home</a>
+    <a class="button button-outline mb-3" href="home.php"><span class="button-arrow button-arrow-back" aria-hidden="true">&larr;</span> Back to home</a>
     <div class="page-heading">
         <div>
             <h1><?php echo escapeHtml($pageHeading); ?></h1>
@@ -155,7 +134,7 @@ $paymentLabels = [
                 role="tab"
                 aria-selected="<?php echo $activePanel === 'sales' ? 'true' : 'false'; ?>">
                 Sales
-                <span><?php echo count($salesRows); ?></span>
+                <span><?php echo $salesCount; ?></span>
             </a>
             <a
                 class="order-history-tab <?php echo $activePanel === 'purchases' ? 'is-active' : ''; ?>"
@@ -163,7 +142,7 @@ $paymentLabels = [
                 role="tab"
                 aria-selected="<?php echo $activePanel === 'purchases' ? 'true' : 'false'; ?>">
                 My purchases
-                <span><?php echo count($purchaseRows); ?></span>
+                <span><?php echo $purchaseCount; ?></span>
             </a>
         </div>
     <?php } ?>
@@ -179,30 +158,68 @@ $paymentLabels = [
             value="<?php echo escapeHtml($search); ?>"
             placeholder="Search order, name, email, or address"
             aria-label="Search orders">
-        <select class="form-input" name="status_filter" aria-label="Filter by order status">
-            <option value="">All statuses</option>
-            <?php foreach ($statusLabels as $statusValue => $statusLabel) { ?>
-                <option value="<?php echo escapeHtml($statusValue); ?>" <?php echo $statusFilter === $statusValue ? 'selected' : ''; ?>>
-                    <?php echo escapeHtml($statusLabel); ?>
-                </option>
-            <?php } ?>
-        </select>
-        <select class="form-input" name="payment_filter" aria-label="Filter by payment method">
-            <option value="">All payments</option>
-            <?php foreach ($paymentLabels as $paymentValue => $paymentLabel) { ?>
-                <option value="<?php echo escapeHtml($paymentValue); ?>" <?php echo $paymentFilter === $paymentValue ? 'selected' : ''; ?>>
-                    <?php echo escapeHtml($paymentLabel); ?>
-                </option>
-            <?php } ?>
-        </select>
+        <div class="order-filter-select">
+            <span class="order-filter-label">Status</span>
+            <details class="order-filter-menu">
+                <summary class="order-filter-trigger">
+                    <span><?php echo escapeHtml($statusFilter === '' ? 'All statuses' : ($statusLabels[$statusFilter] ?? 'All statuses')); ?></span>
+                    <span class="order-filter-chevron" aria-hidden="true"></span>
+                </summary>
+                <div class="order-filter-options">
+                    <?php if ($paymentFilter !== '') { ?>
+                        <input type="hidden" name="payment_filter" value="<?php echo escapeHtml($paymentFilter); ?>">
+                    <?php } ?>
+                    <button class="order-filter-option<?php echo $statusFilter === '' ? ' active' : ''; ?>"
+                        type="submit" name="status_filter" value=""
+                        <?php echo $statusFilter === '' ? 'aria-current="true"' : ''; ?>>All statuses</button>
+                    <?php foreach ($statusLabels as $statusValue => $statusLabel) { ?>
+                        <button class="order-filter-option<?php echo $statusFilter === $statusValue ? ' active' : ''; ?>"
+                            type="submit" name="status_filter" value="<?php echo escapeHtml($statusValue); ?>"
+                            <?php echo $statusFilter === $statusValue ? 'aria-current="true"' : ''; ?>>
+                            <?php echo escapeHtml($statusLabel); ?>
+                        </button>
+                    <?php } ?>
+                </div>
+            </details>
+        </div>
+        <div class="order-filter-select">
+            <span class="order-filter-label">Payment</span>
+            <details class="order-filter-menu">
+                <summary class="order-filter-trigger">
+                    <span><?php echo escapeHtml($paymentFilter === '' ? 'All payments' : ($paymentLabels[$paymentFilter] ?? 'All payments')); ?></span>
+                    <span class="order-filter-chevron" aria-hidden="true"></span>
+                </summary>
+                <div class="order-filter-options">
+                    <?php if ($statusFilter !== '') { ?>
+                        <input type="hidden" name="status_filter" value="<?php echo escapeHtml($statusFilter); ?>">
+                    <?php } ?>
+                    <button class="order-filter-option<?php echo $paymentFilter === '' ? ' active' : ''; ?>"
+                        type="submit" name="payment_filter" value=""
+                        <?php echo $paymentFilter === '' ? 'aria-current="true"' : ''; ?>>All payments</button>
+                    <?php foreach ($paymentLabels as $paymentValue => $paymentLabel) { ?>
+                        <button class="order-filter-option<?php echo $paymentFilter === $paymentValue ? ' active' : ''; ?>"
+                            type="submit" name="payment_filter" value="<?php echo escapeHtml($paymentValue); ?>"
+                            <?php echo $paymentFilter === $paymentValue ? 'aria-current="true"' : ''; ?>>
+                            <?php echo escapeHtml($paymentLabel); ?>
+                        </button>
+                    <?php } ?>
+                </div>
+            </details>
+        </div>
         <button class="button button-success" type="submit">Filter</button>
-        <?php if ($search !== '' || $statusFilter !== '' || $paymentFilter !== '') { ?>
+        <?php if ($hasFilters) { ?>
             <a class="button button-outline" href="orders.php<?php echo $isSeller ? '?panel=' . escapeHtml($activePanel) : ''; ?>">Clear</a>
         <?php } ?>
     </form>
 
     <div class="order-history-panel" data-order-history-panel>
-    <?php if ($orderRows === []) { ?>
+    <?php if ($orderRows === [] && $hasFilters) { ?>
+        <div class="card empty-shop">
+            <h2>No matching orders</h2>
+            <p class="text-muted">No orders match your search or filters. Try different terms or clear the filters.</p>
+            <a class="button button-outline" href="orders.php<?php echo $isSeller ? '?panel=' . escapeHtml($activePanel) : ''; ?>">Clear filters</a>
+        </div>
+    <?php } elseif ($orderRows === []) { ?>
         <div class="card empty-shop">
             <h2>No orders yet</h2>
             <p class="text-muted">
@@ -219,7 +236,9 @@ $paymentLabels = [
             <?php foreach ($orderRows as $order) { ?>
                 <?php
                 $orderStatus = $order['order_status'];
-                $items = $orders->fetchItems((int) $order['id']);
+                $items = $itemsByOrder[(int) $order['id']] ?? [];
+                $orderTimes = $statusTimes[(int) $order['id']] ?? [];
+                $orderTimes['confirmed'] ??= $order['created_at'];
                 ?>
                 <article class="card order-history-card">
                     <div class="order-history-header">
@@ -236,7 +255,7 @@ $paymentLabels = [
                     <?php if ($orderStatus !== 'cancelled') { ?>
                         <ol class="order-status-timeline" aria-label="Order progress">
                             <?php
-                            $timelineStatuses = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+                            $timelineStatuses = Order::STATUS_FLOW;
                             $timelineIndex = array_search($orderStatus, $timelineStatuses, true);
                             foreach ($timelineStatuses as $index => $timelineStatus) {
                                 $timelineClass = 'order-status-step';
@@ -249,9 +268,21 @@ $paymentLabels = [
                                 <li class="<?php echo $timelineClass; ?>">
                                     <span aria-hidden="true"></span>
                                     <?php echo escapeHtml($statusLabels[$timelineStatus]); ?>
+                                    <?php if ($timelineIndex !== false && $index <= $timelineIndex && isset($orderTimes[$timelineStatus])) { ?>
+                                        <time class="order-status-step-time" datetime="<?php echo escapeHtml($orderTimes[$timelineStatus]); ?>">
+                                            <?php echo escapeHtml($formatStepTime($orderTimes[$timelineStatus])); ?>
+                                        </time>
+                                    <?php } ?>
                                 </li>
                             <?php } ?>
                         </ol>
+                    <?php } else { ?>
+                        <p class="order-cancelled-note">
+                            Cancelled<?php echo isset($orderTimes['cancelled'])
+                                ? ' on ' . escapeHtml($formatStepTime($orderTimes['cancelled']))
+                                : ''; ?>.
+                            Any reserved stock was returned to the store.
+                        </p>
                     <?php } ?>
 
                     <div class="order-history-body">
@@ -259,13 +290,16 @@ $paymentLabels = [
                             <?php foreach ($items as $item) { ?>
                                 <div class="order-history-item">
                                     <img
-                                        src="<?php echo escapeHtml($item['image_path'] ?: '../assets/img/produce-background.jpg'); ?>"
+                                        src="<?php echo escapeHtml(productImageUrl($item['image_path'])); ?>"
                                         alt="<?php echo escapeHtml($item['product_name']); ?>">
                                     <div>
                                         <strong><?php echo escapeHtml($item['product_name']); ?></strong>
-                                        <span><?php echo (int) $item['quantity']; ?> × ₱<?php echo number_format((float) $item['unit_price'], 2); ?></span>
+                                        <span>
+                                            <?php echo escapeHtml(formatSaleQuantity((float) $item['quantity'], (string) $item['category'])); ?>
+                                            × ₱<?php echo number_format((float) $item['unit_price'], 2); ?><?php echo productSaleUnit((string) $item['category']) === 'kg' ? '/kg' : ''; ?>
+                                        </span>
                                     </div>
-                                    <strong>₱<?php echo number_format((float) $item['unit_price'] * (int) $item['quantity'], 2); ?></strong>
+                                    <strong>₱<?php echo number_format((float) $item['unit_price'] * (float) $item['quantity'], 2); ?></strong>
                                 </div>
                             <?php } ?>
                         </div>
@@ -297,13 +331,15 @@ $paymentLabels = [
                                     <input type="hidden" name="action" value="payment">
                                     <input type="hidden" name="order_id" value="<?php echo (int) $order['id']; ?>">
                                     <label for="paymentStatus-<?php echo (int) $order['id']; ?>">Payment status</label>
-                                    <select class="form-input" id="paymentStatus-<?php echo (int) $order['id']; ?>" name="payment_status">
-                                        <?php foreach (['pending', 'paid', 'preview', 'refunded', 'cancelled'] as $paymentStatusValue) { ?>
-                                            <option value="<?php echo escapeHtml($paymentStatusValue); ?>" <?php echo $paymentStatusValue === $order['payment_status'] ? 'selected' : ''; ?>>
-                                                <?php echo escapeHtml(ucfirst($paymentStatusValue)); ?>
-                                            </option>
-                                        <?php } ?>
-                                    </select>
+                                    <div class="payment-status-select-wrap">
+                                        <select class="payment-status-select" id="paymentStatus-<?php echo (int) $order['id']; ?>" name="payment_status">
+                                            <?php foreach (Order::PAYMENT_STATUSES as $paymentStatusValue) { ?>
+                                                <option value="<?php echo escapeHtml($paymentStatusValue); ?>" <?php echo $paymentStatusValue === $order['payment_status'] ? 'selected' : ''; ?>>
+                                                    <?php echo escapeHtml(ucfirst($paymentStatusValue)); ?>
+                                                </option>
+                                            <?php } ?>
+                                        </select>
+                                    </div>
                                     <button class="button button-outline button-small" type="submit">Update payment</button>
                                 </form>
                             <?php } ?>
@@ -326,18 +362,8 @@ $paymentLabels = [
                                         </button>
                                         <div class="order-status-menu" role="listbox" hidden>
                                             <?php
-                                            $progressIndex = [
-                                                'confirmed' => 1,
-                                                'preparing' => 2,
-                                                'out_for_delivery' => 3,
-                                                'delivered' => 4,
-                                                'cancelled' => 5,
-                                            ];
-                                            $currentIndex = $progressIndex[$orderStatus] ?? 0;
                                             foreach ($statusLabels as $statusValue => $statusLabel) {
-                                                $statusIndex = $progressIndex[$statusValue];
-                                                $isDisabled = in_array($orderStatus, ['delivered', 'cancelled'], true)
-                                                    || ($statusValue !== 'cancelled' && $statusIndex <= $currentIndex);
+                                                $isDisabled = !Order::canChangeStatus($orderStatus, $statusValue);
                                                 ?>
                                                 <button
                                                     class="order-status-option order-status-option-<?php echo escapeHtml(str_replace('_', '-', $statusValue)); ?><?php echo $statusValue === $orderStatus ? ' is-selected' : ''; ?>"

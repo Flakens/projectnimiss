@@ -4,7 +4,55 @@ require_once __DIR__ . '/../db/connection.php';
 
 class Order
 {
+    /** Every status a seller or admin can set, with its display label. */
+    public const STATUS_LABELS = [
+        'confirmed' => 'Confirmed',
+        'preparing' => 'Preparing',
+        'out_for_delivery' => 'Out for delivery',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+    ];
+
+    /** The normal delivery flow, in order (shown as the progress timeline). */
+    public const STATUS_FLOW = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+
+    /** Statuses that end an order; nothing can change after them. */
+    public const FINAL_STATUSES = ['delivered', 'cancelled'];
+
+    public const PAYMENT_METHOD_LABELS = [
+        'cod' => 'Cash on delivery',
+        'gcash' => 'GCash',
+        'card' => 'Card',
+    ];
+
+    public const PAYMENT_STATUSES = ['pending', 'paid', 'preview', 'refunded', 'cancelled'];
+
     private mysqli $connection;
+
+    public static function statusLabel(string $status): string
+    {
+        return self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /**
+     * Whether an order may move from $current to $next. Orders only move
+     * forward along STATUS_FLOW, may be cancelled until they are final,
+     * and never change once delivered or cancelled.
+     */
+    public static function canChangeStatus(string $current, string $next): bool
+    {
+        if (!isset(self::STATUS_LABELS[$next]) || in_array($current, self::FINAL_STATUSES, true)) {
+            return false;
+        }
+        if ($next === 'cancelled') {
+            return true;
+        }
+
+        $currentIndex = $current === 'pending' ? -1 : array_search($current, self::STATUS_FLOW, true);
+        $nextIndex = array_search($next, self::STATUS_FLOW, true);
+
+        return $currentIndex !== false && $nextIndex > $currentIndex;
+    }
 
     public function __construct()
     {
@@ -34,15 +82,15 @@ class Order
         if ($address === '' || strlen($address) > 2000) {
             return 'Enter a delivery address no longer than 2,000 characters.';
         }
-        if (!in_array($paymentMethod, ['gcash', 'cod', 'card'], true)) {
+        if (!isset(self::PAYMENT_METHOD_LABELS[$paymentMethod])) {
             return 'Choose a valid payment method.';
         }
 
         $normalizedItems = [];
         foreach ($items as $id => $quantity) {
             $productId = filter_var((string) $id, FILTER_VALIDATE_INT);
-            $itemQuantity = filter_var($quantity, FILTER_VALIDATE_INT);
-            if ($productId === false || $productId < 1 || $itemQuantity === false || $itemQuantity < 1) {
+            $itemQuantity = is_numeric($quantity) ? (float) $quantity : 0.0;
+            if ($productId === false || $productId < 1 || $itemQuantity <= 0) {
                 return 'Your cart contains an invalid item. Review your cart and try again.';
             }
 
@@ -72,7 +120,7 @@ class Order
                 $selectProduct->execute();
                 $product = $selectProduct->get_result()->fetch_assoc();
 
-                if ($product === null || (int) $product['quantity'] < $quantity) {
+                if ($product === null || (float) $product['quantity'] < $quantity) {
                     $selectProduct->close();
                     $this->connection->rollback();
                     return 'An item sold out or no longer has enough stock. Review your cart and try again.';
@@ -127,7 +175,7 @@ class Order
                 $category = (string) $product['category'];
 
                 $insertItem->bind_param(
-                    'iissis',
+                    'iissds',
                     $orderId,
                     $productId,
                     $productName,
@@ -137,7 +185,7 @@ class Order
                 );
                 $insertItem->execute();
 
-                $updateStock->bind_param('iii', $quantity, $productId, $quantity);
+                $updateStock->bind_param('did', $quantity, $productId, $quantity);
                 $updateStock->execute();
                 if ($updateStock->affected_rows !== 1) {
                     throw new RuntimeException('Inventory changed before the order could be confirmed.');
@@ -147,7 +195,7 @@ class Order
                     $sellerId = (int) $product['seller_id'];
                     $notificationType = 'purchase';
                     $insertNotification->bind_param(
-                        'iissii',
+                        'iissid',
                         $sellerId,
                         $productId,
                         $productName,
@@ -157,10 +205,10 @@ class Order
                     );
                     $insertNotification->execute();
 
-                    if ((int) $product['quantity'] === $quantity) {
+                    if (abs((float) $product['quantity'] - $quantity) < 0.0001) {
                         $notificationType = 'sold_out';
                         $insertNotification->bind_param(
-                            'iissii',
+                            'iissid',
                             $sellerId,
                             $productId,
                             $productName,
@@ -176,6 +224,7 @@ class Order
             $insertItem->close();
             $updateStock->close();
             $insertNotification->close();
+            $this->recordStatus($orderId, 'confirmed', $userId);
             $this->connection->commit();
 
             return ['order_id' => $orderId, 'total' => $totalAmount];
@@ -185,52 +234,82 @@ class Order
         }
     }
 
-    public function fetchForBuyer(int $userId): array
+    /**
+     * Filters accepted by the fetch and count methods:
+     *   search         matches order number, name, email or address
+     *   status         one of STATUS_LABELS' keys
+     *   payment_method one of PAYMENT_METHOD_LABELS' keys
+     * Unknown or empty values are ignored.
+     */
+    public function fetchForBuyer(int $userId, array $filters = []): array
     {
-        $stmt = $this->connection->prepare(
-            'SELECT id, full_name, email, delivery_address, total_amount,
-                    payment_method, payment_status, order_status, created_at
-             FROM orders
-             WHERE user_id = ?
-             ORDER BY created_at DESC, id DESC'
-        );
-        $stmt->bind_param('i', $userId);
-        $stmt->execute();
-        $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        $stmt->close();
-
-        return $orders;
+        return $this->fetchOrders('o.user_id = ?', 'i', [$userId], $filters);
     }
 
-    public function fetchForSeller(int $sellerId): array
+    public function fetchForSeller(int $sellerId, array $filters = []): array
     {
-        $stmt = $this->connection->prepare(
-            'SELECT DISTINCT o.id, o.full_name, o.email, o.delivery_address,
-                    o.total_amount, o.payment_method, o.payment_status,
-                    o.order_status, o.created_at
-             FROM orders o
-             JOIN order_items oi ON oi.order_id = o.id
-             JOIN products p ON p.id = oi.product_id
-             WHERE p.seller_id = ?
-             ORDER BY o.created_at DESC, o.id DESC'
-        );
-        $stmt->bind_param('i', $sellerId);
-        $stmt->execute();
-        $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        $stmt->close();
-
-        return $orders;
+        return $this->fetchOrders(self::SELLER_SCOPE, 'i', [$sellerId], $filters);
     }
 
-    public function fetchAll(): array
+    public function fetchAll(array $filters = []): array
     {
+        return $this->fetchOrders('1 = 1', '', [], $filters);
+    }
+
+    public function countForBuyer(int $userId): int
+    {
+        return $this->countOrders('o.user_id = ?', 'i', [$userId]);
+    }
+
+    public function countForSeller(int $sellerId): int
+    {
+        return $this->countOrders(self::SELLER_SCOPE, 'i', [$sellerId]);
+    }
+
+    /** Orders containing at least one product sold by the seller. */
+    private const SELLER_SCOPE = 'EXISTS (
+        SELECT 1 FROM order_items soi
+        JOIN products sp ON sp.id = soi.product_id
+        WHERE soi.order_id = o.id AND sp.seller_id = ?
+    )';
+
+    private function fetchOrders(string $scope, string $types, array $params, array $filters): array
+    {
+        $where = [$scope];
+        $search = trim((string) ($filters['search'] ?? ''));
+        $status = (string) ($filters['status'] ?? '');
+        $paymentMethod = (string) ($filters['payment_method'] ?? '');
+
+        if (isset(self::STATUS_LABELS[$status])) {
+            $where[] = 'o.order_status = ?';
+            $types .= 's';
+            $params[] = $status;
+        }
+        if (isset(self::PAYMENT_METHOD_LABELS[$paymentMethod])) {
+            $where[] = 'o.payment_method = ?';
+            $types .= 's';
+            $params[] = $paymentMethod;
+        }
+        if ($search !== '') {
+            // Search "#12" the same as "12", and treat % and _ literally.
+            $like = '%' . addcslashes(ltrim($search, '#'), '%_\\') . '%';
+            $where[] = '(CAST(o.id AS CHAR) LIKE ? OR o.full_name LIKE ?
+                         OR o.email LIKE ? OR o.delivery_address LIKE ?)';
+            $types .= 'ssss';
+            array_push($params, $like, $like, $like, $like);
+        }
+
         $stmt = $this->connection->prepare(
             'SELECT o.id, o.full_name, o.email, o.delivery_address,
                     o.total_amount, o.payment_method, o.payment_status,
                     o.order_status, o.created_at
              FROM orders o
+             WHERE ' . implode(' AND ', $where) . '
              ORDER BY o.created_at DESC, o.id DESC'
         );
+        if ($types !== '') {
+            $stmt->bind_param($types, ...$params);
+        }
         $stmt->execute();
         $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
@@ -238,29 +317,116 @@ class Order
         return $orders;
     }
 
-    public function fetchItems(int $orderId): array
+    private function countOrders(string $scope, string $types, array $params): int
     {
-        $stmt = $this->connection->prepare(
-            'SELECT oi.product_name, oi.category, oi.quantity, oi.unit_price,
-                    oi.product_id, p.image_path
-             FROM order_items oi
-             LEFT JOIN products p ON p.id = oi.product_id
-             WHERE oi.order_id = ?
-             ORDER BY oi.id ASC'
-        );
-        $stmt->bind_param('i', $orderId);
+        $stmt = $this->connection->prepare('SELECT COUNT(*) FROM orders o WHERE ' . $scope);
+        $stmt->bind_param($types, ...$params);
         $stmt->execute();
-        $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $count = (int) $stmt->get_result()->fetch_row()[0];
         $stmt->close();
 
-        return $items;
+        return $count;
     }
 
-    public function updateStatus(int $orderId, string $orderStatus): ?string
+    public function fetchItems(int $orderId): array
     {
-        if (!in_array($orderStatus, [
-            'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled'
-        ], true)) {
+        return $this->fetchItemsForOrders([$orderId])[$orderId] ?? [];
+    }
+
+    /**
+     * Load the items of many orders in one query.
+     * Returns [order_id => [item, ...]]; orders without items are absent.
+     */
+    public function fetchItemsForOrders(array $orderIds): array
+    {
+        $orderIds = array_values(array_unique(array_map('intval', $orderIds)));
+        if ($orderIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+        $stmt = $this->connection->prepare(
+            'SELECT oi.order_id, oi.product_name, oi.category, oi.quantity,
+                    oi.unit_price, oi.product_id, p.image_path
+             FROM order_items oi
+             LEFT JOIN products p ON p.id = oi.product_id
+             WHERE oi.order_id IN (' . $placeholders . ')
+             ORDER BY oi.order_id, oi.id'
+        );
+        $stmt->bind_param(str_repeat('i', count($orderIds)), ...$orderIds);
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        $itemsByOrder = [];
+        foreach ($rows as $row) {
+            $itemsByOrder[(int) $row['order_id']][] = $row;
+        }
+
+        return $itemsByOrder;
+    }
+
+    /**
+     * When each order reached each status.
+     * Returns [order_id => [status => 'Y-m-d H:i:s']]; if a status was
+     * somehow reached twice, the first time wins.
+     */
+    public function fetchStatusTimes(array $orderIds): array
+    {
+        $orderIds = array_values(array_unique(array_map('intval', $orderIds)));
+        if ($orderIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+        try {
+            $stmt = $this->connection->prepare(
+                'SELECT order_id, order_status, MIN(created_at) AS reached_at
+                 FROM order_status_history
+                 WHERE order_id IN (' . $placeholders . ')
+                 GROUP BY order_id, order_status'
+            );
+        } catch (mysqli_sql_exception $exception) {
+            // Table not created yet: run add_order_status_history.sql.
+            if ((int) $exception->getCode() === 1146) {
+                return [];
+            }
+            throw $exception;
+        }
+        $stmt->bind_param(str_repeat('i', count($orderIds)), ...$orderIds);
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        $times = [];
+        foreach ($rows as $row) {
+            $times[(int) $row['order_id']][$row['order_status']] = $row['reached_at'];
+        }
+
+        return $times;
+    }
+
+    /** Log a status change. Skipped quietly if the history table does not exist yet. */
+    private function recordStatus(int $orderId, string $orderStatus, ?int $changedBy): void
+    {
+        try {
+            $stmt = $this->connection->prepare(
+                'INSERT INTO order_status_history (order_id, order_status, changed_by)
+                 VALUES (?, ?, ?)'
+            );
+            $stmt->bind_param('isi', $orderId, $orderStatus, $changedBy);
+            $stmt->execute();
+            $stmt->close();
+        } catch (mysqli_sql_exception $exception) {
+            if ((int) $exception->getCode() !== 1146) {
+                throw $exception;
+            }
+        }
+    }
+
+    public function updateStatus(int $orderId, string $orderStatus, ?int $changedBy = null): ?string
+    {
+        if (!isset(self::STATUS_LABELS[$orderStatus])) {
             return 'Invalid order status.';
         }
 
@@ -277,25 +443,16 @@ class Order
         }
 
         $currentStatus = (string) $result['order_status'];
-        $progress = [
-            'pending' => 0,
-            'confirmed' => 1,
-            'preparing' => 2,
-            'out_for_delivery' => 3,
-            'delivered' => 4,
-            'cancelled' => 5,
-        ];
 
-        if (!isset($progress[$currentStatus])) {
+        if ($currentStatus !== 'pending' && !isset(self::STATUS_LABELS[$currentStatus])) {
             return 'The current order status is invalid.';
         }
 
-        if (in_array($currentStatus, ['delivered', 'cancelled'], true)) {
+        if (in_array($currentStatus, self::FINAL_STATUSES, true)) {
             return 'A delivered or cancelled order cannot be changed.';
         }
 
-        if ($orderStatus !== 'cancelled'
-            && $progress[$orderStatus] <= $progress[$currentStatus]) {
+        if (!self::canChangeStatus($currentStatus, $orderStatus)) {
             return 'Order status can only move forward.';
         }
 
@@ -315,8 +472,8 @@ class Order
             );
             foreach ($items as $item) {
                 $productId = (int) $item['product_id'];
-                $quantity = (int) $item['quantity'];
-                $restockStmt->bind_param('ii', $quantity, $productId);
+                $quantity = (float) $item['quantity'];
+                $restockStmt->bind_param('di', $quantity, $productId);
                 $restockStmt->execute();
             }
             $restockStmt->close();
@@ -345,6 +502,8 @@ class Order
             $this->connection->rollback();
             return 'The order status was not changed.';
         }
+
+        $this->recordStatus($orderId, $orderStatus, $changedBy);
 
         $buyerStmt = $this->connection->prepare(
             'SELECT user_id FROM orders WHERE id = ?'
@@ -393,12 +552,12 @@ class Order
             return 'This order can no longer be cancelled.';
         }
 
-        return $this->updateStatus($orderId, 'cancelled');
+        return $this->updateStatus($orderId, 'cancelled', $buyerId);
     }
 
     public function updatePaymentStatus(int $orderId, string $paymentStatus): ?string
     {
-        if (!in_array($paymentStatus, ['pending', 'paid', 'preview', 'refunded', 'cancelled'], true)) {
+        if (!in_array($paymentStatus, self::PAYMENT_STATUSES, true)) {
             return 'Invalid payment status.';
         }
 
@@ -415,9 +574,7 @@ class Order
 
     public function updateStatusForSeller(int $sellerId, int $orderId, string $orderStatus): ?string
     {
-        if (!in_array($orderStatus, [
-            'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled'
-        ], true)) {
+        if (!isset(self::STATUS_LABELS[$orderStatus])) {
             return 'Invalid order status.';
         }
 
@@ -437,6 +594,6 @@ class Order
             return 'You can only update orders containing your products.';
         }
 
-        return $this->updateStatus($orderId, $orderStatus);
+        return $this->updateStatus($orderId, $orderStatus, $sellerId);
     }
 }

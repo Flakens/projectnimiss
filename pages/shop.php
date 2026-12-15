@@ -15,7 +15,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken();
     $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
     $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
-    $requestedQuantity = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT);
+    $requestedQuantity = is_string($_POST['quantity'] ?? null) && is_numeric($_POST['quantity'])
+        ? (float) $_POST['quantity']
+        : 0.0;
 
     if (!$loggedIn) {
         $notice = 'Please log in to add products to your cart or place an order.';
@@ -23,16 +25,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (($action !== 'add' && $action !== 'buy') || $id === false || $id < 1) {
         $notice = 'That product could not be found.';
         $noticeType = 'danger';
-    } elseif ($requestedQuantity === false || $requestedQuantity < 1) {
-        $notice = 'Choose a quantity of at least one.';
+    } elseif ($requestedQuantity <= 0) {
+        $notice = 'Choose a valid quantity.';
         $noticeType = 'danger';
     } else {
         $product = $products->fetchById((int) $id);
-        if ($product === null || (int) $product['quantity'] < 1) {
+        $minimumQuantity = productSaleUnit((string) ($product['category'] ?? '')) === 'kg' ? 0.25 : 1.0;
+        if ($product === null || (float) $product['quantity'] < $minimumQuantity) {
             $notice = 'This product is currently out of stock.';
             $noticeType = 'danger';
-        } elseif ($requestedQuantity > (int) $product['quantity']) {
-            $notice = 'Only ' . (int) $product['quantity'] . ' left in stock. Choose a lower quantity.';
+        } elseif ($minimumQuantity === 0.25 && (abs(($requestedQuantity * 4) - round($requestedQuantity * 4)) > 0.0001)) {
+            $notice = 'Weight must be in 0.25 kg increments.';
+            $noticeType = 'danger';
+        } elseif ($requestedQuantity < $minimumQuantity) {
+            $notice = 'Minimum quantity is ' . number_format($minimumQuantity, 2) . '.';
+            $noticeType = 'danger';
+        } elseif ($requestedQuantity > (float) $product['quantity']) {
+            $notice = 'Only ' . rtrim(rtrim(number_format((float) $product['quantity'], 3, '.', ''), '0'), '.') . ($minimumQuantity === 0.25 ? ' kg' : '') . ' left in stock.';
             $noticeType = 'danger';
         } elseif ($action === 'buy') {
             $_SESSION['checkout_items'] = [(int) $id => $requestedQuantity];
@@ -41,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         } else {
             $currentQuantity = $cart[(int) $id] ?? 0;
-            $remainingStock = (int) $product['quantity'] - $currentQuantity;
+            $remainingStock = (float) $product['quantity'] - (float) $currentQuantity;
             if ($requestedQuantity > $remainingStock) {
                 $notice = 'Your cart already has all available stock of this product.';
                 if ($remainingStock > 0) {

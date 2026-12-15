@@ -7,3 +7,8 @@ Thumbs.db
 .env.*
 db/config.php
 database-migrations/promote_flakens_to_admin.sql
+
+# Private: local database dump and owner-only maintenance scripts
+food.sql
+database-migrations/clear_owner_orders.sql
+database-migrations/reset_owner_demo.sql

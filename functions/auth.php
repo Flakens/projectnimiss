@@ -13,7 +13,30 @@ function isLoggedIn(): bool
 {
     startAppSession();
 
-    return isset($_SESSION['user_id']);
+    if (!isset($_SESSION['user_id'])) {
+        return false;
+    }
+
+    $userId = filter_var($_SESSION['user_id'], FILTER_VALIDATE_INT);
+    if ($userId === false || $userId < 1) {
+        $_SESSION = [];
+        return false;
+    }
+
+    $connection = getDatabaseConnection();
+    $stmt = $connection->prepare('SELECT is_active FROM users WHERE id = ?');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $stmt->bind_result($isActive);
+    $accountFound = $stmt->fetch();
+    $stmt->close();
+
+    if (!$accountFound || (int) $isActive !== 1) {
+        $_SESSION = [];
+        return false;
+    }
+
+    return true;
 }
 
 function requireLogin(): void
