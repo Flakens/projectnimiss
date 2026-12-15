@@ -476,20 +476,22 @@ include __DIR__ . '/../layout/topbar.php';
                         </div>
                         <div class="form-group">
                             <label for="editProductCategory-<?php echo (int) $row['id']; ?>">Category</label>
-                            <select class="form-input" id="editProductCategory-<?php echo (int) $row['id']; ?>"
-                                name="category" required>
-                                <?php if (!in_array($row['category'], $availableCategories, true)) { ?>
-                                    <option value="<?php echo escapeHtml($row['category']); ?>" selected>
-                                        <?php echo escapeHtml($row['category']); ?> (current)
-                                    </option>
-                                <?php } ?>
-                                <?php foreach ($availableCategories as $category) { ?>
-                                    <option value="<?php echo escapeHtml($category); ?>"
-                                        <?php echo $category === $row['category'] ? 'selected' : ''; ?>>
-                                        <?php echo escapeHtml($category); ?>
-                                    </option>
-                                <?php } ?>
-                            </select>
+                            <div class="category-select-wrap">
+                                <select class="form-input category-select" id="editProductCategory-<?php echo (int) $row['id']; ?>"
+                                    name="category" required>
+                                    <?php if (!in_array($row['category'], $availableCategories, true)) { ?>
+                                        <option value="<?php echo escapeHtml($row['category']); ?>" selected>
+                                            <?php echo escapeHtml($row['category']); ?> (current)
+                                        </option>
+                                    <?php } ?>
+                                    <?php foreach ($availableCategories as $category) { ?>
+                                        <option value="<?php echo escapeHtml($category); ?>"
+                                            <?php echo $category === $row['category'] ? 'selected' : ''; ?>>
+                                            <?php echo escapeHtml($category); ?>
+                                        </option>
+                                    <?php } ?>
+                                </select>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="editProductPrice-<?php echo (int) $row['id']; ?>">Price (₱)</label>

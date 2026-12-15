@@ -377,6 +377,159 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    document.querySelectorAll('select.category-select').forEach(function (select) {
+        var wrapper = select.closest('.category-select-wrap');
+        if (!wrapper) return;
+
+        var trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'category-custom-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+
+        var menu = document.createElement('div');
+        menu.className = 'category-custom-menu';
+        menu.setAttribute('role', 'listbox');
+        menu.setAttribute('aria-label', 'Product categories');
+
+        var chevron = document.createElement('span');
+        chevron.className = 'category-custom-chevron';
+        chevron.setAttribute('aria-hidden', 'true');
+
+        var options = [];
+
+        var updateTrigger = function () {
+            var selectedOption = select.options[select.selectedIndex];
+            var label = selectedOption ? selectedOption.textContent.trim() : 'Choose a category';
+            var placeholder = !select.value || selectedOption.disabled;
+            trigger.classList.toggle('is-placeholder', placeholder);
+            var icon = document.createElement('span');
+            icon.className = 'category-custom-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = placeholder ? '＋' : label.charAt(0);
+            var labelElement = document.createElement('span');
+            labelElement.className = 'category-custom-label';
+            labelElement.textContent = placeholder ? 'Choose a category' : label;
+            trigger.replaceChildren(icon, labelElement);
+            menu.querySelectorAll('.category-custom-option').forEach(function (optionButton) {
+                optionButton.classList.toggle('is-selected', optionButton.dataset.value === select.value);
+                optionButton.setAttribute('aria-selected',
+                    optionButton.dataset.value === select.value ? 'true' : 'false');
+            });
+        };
+
+        var closeMenu = function (returnFocus) {
+            menu.classList.remove('is-open');
+            trigger.setAttribute('aria-expanded', 'false');
+            if (returnFocus) trigger.focus();
+        };
+
+        var openMenu = function () {
+            document.querySelectorAll('.category-custom-menu.is-open').forEach(function (openMenu) {
+                if (openMenu !== menu) openMenu.classList.remove('is-open');
+            });
+            document.querySelectorAll('.category-custom-trigger[aria-expanded="true"]').forEach(function (openTrigger) {
+                if (openTrigger !== trigger) openTrigger.setAttribute('aria-expanded', 'false');
+            });
+            menu.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+        };
+
+        Array.prototype.forEach.call(select.options, function (option) {
+            if (option.disabled) return;
+            var optionButton = document.createElement('button');
+            optionButton.type = 'button';
+            optionButton.className = 'category-custom-option';
+            optionButton.dataset.value = option.value;
+            optionButton.setAttribute('role', 'option');
+            var icon = document.createElement('span');
+            icon.className = 'category-custom-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = option.textContent.trim().charAt(0);
+            var label = document.createElement('span');
+            label.textContent = option.textContent.trim();
+            var check = document.createElement('span');
+            check.className = 'category-custom-check';
+            check.setAttribute('aria-hidden', 'true');
+            check.textContent = '✓';
+            optionButton.append(icon, label, check);
+            optionButton.addEventListener('click', function () {
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                updateTrigger();
+                closeMenu(true);
+            });
+            menu.appendChild(optionButton);
+            options.push(optionButton);
+        });
+
+        trigger.addEventListener('click', function () {
+            menu.classList.contains('is-open') ? closeMenu(false) : openMenu();
+        });
+        trigger.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openMenu();
+                var active = options.find(function (option) {
+                    return option.classList.contains('is-selected');
+                }) || options[0];
+                if (active) {
+                    active.classList.add('is-highlighted');
+                    active.focus();
+                }
+            }
+        });
+        menu.addEventListener('keydown', function (event) {
+            var activeIndex = options.findIndex(function (option) {
+                return option === document.activeElement;
+            });
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeMenu(true);
+            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                var direction = event.key === 'ArrowDown' ? 1 : -1;
+                var nextIndex = activeIndex + direction;
+                if (nextIndex < 0) nextIndex = options.length - 1;
+                if (nextIndex >= options.length) nextIndex = 0;
+                options.forEach(function (option) { option.classList.remove('is-highlighted'); });
+                if (options[nextIndex]) {
+                    options[nextIndex].classList.add('is-highlighted');
+                    options[nextIndex].focus();
+                }
+            }
+        });
+
+        select.addEventListener('change', updateTrigger);
+        wrapper.appendChild(trigger);
+        wrapper.appendChild(chevron);
+        wrapper.appendChild(menu);
+        updateTrigger();
+    });
+
+    document.addEventListener('click', function (event) {
+        document.querySelectorAll('.category-custom-menu.is-open').forEach(function (menu) {
+            if (!menu.parentElement.contains(event.target)) {
+                menu.classList.remove('is-open');
+                var trigger = menu.parentElement.querySelector('.category-custom-trigger');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            document.querySelectorAll('.category-custom-menu.is-open').forEach(function (menu) {
+                menu.classList.remove('is-open');
+                var trigger = menu.parentElement.querySelector('.category-custom-trigger');
+                if (trigger) {
+                    trigger.setAttribute('aria-expanded', 'false');
+                    trigger.focus();
+                }
+            });
+        }
+    });
+
     var configureStockUnit = function (categorySelect, quantityInput, label, help, priceLabel) {
         if (!categorySelect || !quantityInput) return;
         var update = function () {

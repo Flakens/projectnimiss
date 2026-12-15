@@ -1743,8 +1743,168 @@ h1, h2, h3, p { margin-top: 0; }
     position: relative;
 }
 .category-select {
-    height: 46px;
-    padding-right: 42px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+.category-custom-trigger {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 42px 7px 8px;
+    border: 1px solid #4a544b;
+    border-radius: 9px;
+    background: #1d221f;
+    color: #edf0eb;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.category-custom-trigger:hover,
+.category-custom-trigger[aria-expanded="true"] {
+    border-color: #7f9279;
+    background: #202620;
+}
+.category-custom-trigger:focus-visible {
+    outline: none;
+    border-color: #a0b892;
+    box-shadow: 0 0 0 3px rgba(123,156,112,.22);
+}
+.category-custom-icon {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    flex: 0 0 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    background: #344137;
+    color: #dcebcf;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+.category-custom-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.category-custom-trigger.is-placeholder .category-custom-label {
+    color: #9da79e;
+}
+.category-custom-chevron {
+    position: absolute;
+    right: 15px;
+    top: 19px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid #bdc8b8;
+    border-bottom: 2px solid #bdc8b8;
+    pointer-events: none;
+    transform: rotate(45deg);
+    transition: transform 160ms ease;
+}
+.category-custom-trigger[aria-expanded="true"] + .category-custom-chevron {
+    top: 23px;
+    transform: rotate(225deg);
+}
+.category-custom-menu {
+    position: absolute;
+    top: calc(100% + 7px);
+    left: 0;
+    z-index: 80;
+    width: 100%;
+    min-width: 220px;
+    max-height: 270px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid #59635a;
+    border-radius: 12px;
+    background: #252b27;
+    box-shadow: 0 18px 38px rgba(0,0,0,.58);
+    list-style: none;
+    opacity: 0;
+    transform: translateY(-5px) scale(.98);
+    transform-origin: top;
+    pointer-events: none;
+    transition: opacity 140ms ease, transform 140ms ease;
+}
+.category-custom-menu.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+.category-custom-option {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 1px 0;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #edf0eb;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.category-custom-option:hover,
+.category-custom-option.is-highlighted {
+    background: #354038;
+}
+.category-custom-option.is-selected {
+    background: rgba(91,127,78,.28);
+    color: #dcebcf;
+}
+.category-custom-option .category-custom-icon {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+    background: #303833;
+    color: #bdceaF;
+}
+.category-custom-option.is-selected .category-custom-icon {
+    background: #5b7f4e;
+    color: #fff;
+}
+.category-custom-check {
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    color: #dcebcf;
+    font-size: 14px;
+}
+.category-custom-option:not(.is-selected) .category-custom-check {
+    visibility: hidden;
+}
+.category-custom-menu::-webkit-scrollbar {
+    width: 8px;
+}
+.category-custom-menu::-webkit-scrollbar-thumb {
+    border: 2px solid #252b27;
+    border-radius: 999px;
+    background: #59635a;
+}
+.category-select-old {
+    display: none;
+}
+.category-select-chevron {
+    display: none;
+}
+/*
+.category-select {
     appearance: none;
     -webkit-appearance: none;
     border-radius: 9px;
@@ -1777,6 +1937,7 @@ h1, h2, h3, p { margin-top: 0; }
     pointer-events: none;
     transform: translateY(-65%) rotate(45deg);
 }
+*/
 .currency-input {
     position: relative;
 }
