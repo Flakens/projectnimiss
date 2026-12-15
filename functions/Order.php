@@ -8,13 +8,22 @@ class Order
     public const STATUS_LABELS = [
         'confirmed' => 'Confirmed',
         'preparing' => 'Preparing',
+        'shipping' => 'Shipping',
+        'parcel_on_transit' => 'Parcel on transit',
         'out_for_delivery' => 'Out for delivery',
         'delivered' => 'Delivered',
         'cancelled' => 'Cancelled',
     ];
 
     /** The normal delivery flow, in order (shown as the progress timeline). */
-    public const STATUS_FLOW = ['confirmed', 'preparing', 'out_for_delivery', 'delivered'];
+    public const STATUS_FLOW = [
+        'confirmed',
+        'preparing',
+        'shipping',
+        'parcel_on_transit',
+        'out_for_delivery',
+        'delivered',
+    ];
 
     /** Statuses that end an order; nothing can change after them. */
     public const FINAL_STATUSES = ['delivered', 'cancelled'];

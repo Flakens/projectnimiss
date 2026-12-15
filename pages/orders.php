@@ -313,7 +313,7 @@ $paymentLabels = Order::PAYMENT_METHOD_LABELS;
                                 <span>Payment status</span>
                                 <strong><?php echo escapeHtml(ucfirst($order['payment_status'])); ?></strong>
                             </div>
-                            <div>
+                            <div class="order-history-total">
                                 <span>Total</span>
                                 <strong>₱<?php echo number_format((float) $order['total_amount'], 2); ?></strong>
                             </div>
@@ -340,7 +340,7 @@ $paymentLabels = Order::PAYMENT_METHOD_LABELS;
                                             <?php } ?>
                                         </select>
                                     </div>
-                                    <button class="button button-outline button-small" type="submit">Update payment</button>
+                                    <button class="button button-outline button-small" type="submit" aria-label="Update payment status">Update</button>
                                 </form>
                             <?php } ?>
                             <?php if ($canUpdateStatus && !($isSeller && $activePanel === 'purchases')) { ?>
@@ -380,7 +380,7 @@ $paymentLabels = Order::PAYMENT_METHOD_LABELS;
                                             <?php } ?>
                                         </div>
                                     </div>
-                                    <button class="button button-outline button-small" type="submit">Update status</button>
+                                    <button class="button button-outline button-small" type="submit" aria-label="Update order status">Update</button>
                                 </form>
                             <?php } ?>
                         </aside>
