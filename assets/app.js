@@ -675,6 +675,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var preview = document.getElementById(input.dataset.uploadPreview);
         if (!preview) return;
         var empty = document.getElementById('addProductUploadEmpty');
+        var replace = document.getElementById('addProductUploadReplace');
 
         input.addEventListener('change', function () {
             var file = input.files && input.files[0];
@@ -682,6 +683,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 preview.hidden = true;
                 preview.removeAttribute('src');
                 if (empty) empty.hidden = false;
+                if (replace) replace.hidden = true;
                 return;
             }
 
@@ -697,6 +699,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 preview.src = reader.result;
                 preview.hidden = false;
                 if (empty) empty.hidden = true;
+                if (replace) replace.hidden = false;
             });
             reader.readAsDataURL(file);
         });
@@ -706,12 +709,14 @@ document.addEventListener('DOMContentLoaded', function () {
     if (addProductModal) {
         var addPreview = document.getElementById('addProductUploadPreview');
         var addEmpty = document.getElementById('addProductUploadEmpty');
+        var addReplace = document.getElementById('addProductUploadReplace');
         addProductModal.querySelectorAll('input[name="sample_image"]').forEach(function (sampleInput) {
             sampleInput.addEventListener('change', function () {
                 if (!sampleInput.checked || !addPreview) return;
                 addPreview.src = sampleInput.value;
                 addPreview.hidden = false;
                 if (addEmpty) addEmpty.hidden = true;
+                if (addReplace) addReplace.hidden = false;
             });
         });
     }

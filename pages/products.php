@@ -364,12 +364,15 @@ include __DIR__ . '/../layout/topbar.php';
                         <div class="add-product-field-grid">
                             <div class="form-group">
                                 <label for="addProductCategory">Category</label>
-                                <select class="form-input" id="addProductCategory" name="category" required>
-                                    <option value="" selected disabled>Choose a category</option>
-                                    <?php foreach ($availableCategories as $category) { ?>
-                                        <option value="<?php echo escapeHtml($category); ?>"><?php echo escapeHtml($category); ?></option>
-                                    <?php } ?>
-                                </select>
+                                <div class="category-select-wrap">
+                                    <select class="form-input category-select" id="addProductCategory" name="category" required>
+                                        <option value="" selected disabled>Choose a category</option>
+                                        <?php foreach ($availableCategories as $category) { ?>
+                                            <option value="<?php echo escapeHtml($category); ?>"><?php echo escapeHtml($category); ?></option>
+                                        <?php } ?>
+                                    </select>
+                                    <span class="category-select-chevron" aria-hidden="true"></span>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="addProductPrice" id="addProductPriceLabel">Price (₱)</label>
@@ -406,6 +409,10 @@ include __DIR__ . '/../layout/topbar.php';
                                 <strong>Upload product photo</strong>
                                 <small>JPG, PNG or WebP · up to 5 MB</small>
                             </label>
+                            <label class="product-upload-replace" id="addProductUploadReplace"
+                                for="addProductImage" hidden>
+                                Replace image
+                            </label>
                             <input
                                 class="product-upload-input"
                                 type="file"
@@ -414,7 +421,6 @@ include __DIR__ . '/../layout/topbar.php';
                                 accept="image/jpeg,image/png,image/webp"
                                 data-upload-preview="addProductUploadPreview">
                         </div>
-                        <label class="upload-change-button" for="addProductImage">Choose image</label>
                     </aside>
                 </div>
 
